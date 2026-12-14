@@ -371,3 +371,19 @@ Decisões:
 - A numeração das seções do `docs/preparacao.md` foi mantida (fork na seção 0), porque o roteiro, o README e esta página citam as seções pelo número.
 - Flags do `gh` conferidas com `--help` (gh 2.106.1): `repo fork` tem `--clone`, `--default-branch-only`, `--org` e `--fork-name`; `repo set-default` tem `--view`.
 - O repositório original é privado. O guia avisa que o fork depende de a organização permitir fork de repositório privado e que revisores obrigatórios no ambiente `prod` exigem plano pago do GitHub em repositório privado.
+
+### Guias para os participantes da demonstração
+
+Em 14/12/2026, a pedido do usuário: o repositório de referência ficou público, e o projeto passa a servir de base para os participantes reproduzirem a demonstração no próprio ambiente.
+
+Feito:
+
+- `docs/demo.md` novo: começa pelo fork (antes na seção 0 do `docs/preparacao.md`), manda para o `docs/preparacao.md` e traz, bloco a bloco, os arquivos para abrir ou editar e os comandos de cada slide do "Guia de demonstração da Plataforma JFrog". Comandos que mudam o ambiente estão marcados.
+- `docs/preparacao.md`: escrito para o participante, não para o apresentador. A seção 0 virou "Antes desta página" (conferência do fork, valores do fork, trial próprio e sincronização). Sem referências à data do trial do apresentador, a `docs/progresso.md`, à criação de `ci/evidence.sh` ou ao ajuste do parser; o passo 9 da seção 8 aponta para o bloco 7 do `docs/demo.md`. A numeração das seções foi mantida.
+- `README.md` reescrito para o público da apresentação: o que a demonstração mostra, como preparar o ambiente (ferramentas, depois `docs/demo.md`), app local, segredos, estrutura, documentos e limites do trial. Saíram a descrição das fases de criação, a situação do desenvolvimento e a configuração interna.
+
+Decisões:
+
+- O `docs/demo.md` cita os slides pelo nome e pelo número do bloco, sem link: o `.pptx` não está no Git (2,5 MB, acima do limite de 500 KB do hook).
+- Comandos do `gh` conferidos com `--help` (gh 2.106.1): `run list --workflow --json number,headBranch`, `run rerun --failed`, `pr checks`, `repo fork`, `repo set-default`.
+- `docs/roteiro-demo.md` continua como material do apresentador, fora da lista de documentos do README.

@@ -1,67 +1,39 @@
 # Preparação do ambiente e da demo
 
-Passos manuais, na ordem, para quem vai apresentar a demonstração. Cada pessoa trabalha no **próprio fork** deste repositório e no **próprio trial da JFrog**: todos os comandos deste guia agem sobre o fork, nunca sobre o repositório original `loonar-git/jfrog-usecases`. Cada passo que muda algo fora da pasta (trial, GitHub, nuvem) exige confirmação de quem executa. Registre data e valores escolhidos na tabela do fim.
+Este guia prepara o seu ambiente para reproduzir a demonstração da Plataforma JFrog. Ele vem depois do fork do projeto, descrito no [docs/demo.md](demo.md), seção "Antes de começar". Quando o checklist da seção 9 estiver completo, volte ao `docs/demo.md` e siga os blocos da apresentação.
 
-Nos exemplos, `<dono>/<repo>` é o seu fork, por exemplo `fulano/jfrog-usecases`.
+Você trabalha no **seu fork** e no **seu trial da JFrog**. Todos os comandos deste guia agem sobre o fork, nunca sobre o repositório original `loonar-git/jfrog-usecases`. Os comandos que mudam algo no trial, no GitHub ou no Git remoto (`terraform apply`, `gh variable`, `gh workflow`, `git push`, tag) estão indicados: confira cada um antes de rodar. Anote datas e valores escolhidos na tabela da seção 10.
 
-## 0. Seu fork do projeto
+Nos exemplos, `<dono>/<repo>` é o seu fork, por exemplo `fulano/jfrog-usecases`, e `<servidor>.jfrog.io` é o endereço do seu trial.
 
-A demo muda o repositório: cria commits em `main`, tags `v1.4.2`, `v1.4.3` e `v1.5.0`, PRs, variáveis e ambientes. Por isso ela roda numa cópia sua.
+## 0. Antes desta página
 
-1. **Crie o fork.** Pela tela do GitHub (botão Fork) ou pelo `gh`:
+Confira se o fork está pronto, como pede o `docs/demo.md`:
 
-   ```bash
-   gh repo fork loonar-git/jfrog-usecases --clone --default-branch-only   # use --org <org> para criar numa organização
-   cd jfrog-usecases
-   ```
+- `gh repo set-default --view` mostra o seu fork.
+- GitHub Actions ligado no fork e `pyapp-frogbot-scan` e `pyapp-image-rebuild` desligados (`gh workflow list --all`).
+- App na versão 1.4.2, `config/supported-versions.json` com `["1.4.2"]` e nenhuma tag `v*` no fork.
 
-   O repositório original é privado. O fork só é possível se a organização `loonar-git` permitir fork de repositório privado, e ele nasce privado. Ambiente com revisores obrigatórios (o `prod`, seção 5) em repositório privado exige plano pago do GitHub (Team ou Enterprise, ou Pro para conta pessoal). Sem isso, a aprovação de PROD fica sem trava; confira antes de marcar a demo.
-2. **Aponte o `gh` para o fork.** O `gh repo fork --clone` deixa o fork como `origin` e o original como `upstream`. Fixe o fork como repositório padrão, para que `gh variable`, `gh workflow` e `gh pr` nunca ajam sobre o original:
+Em todo lugar que pede o repositório GitHub, use o fork:
 
-   ```bash
-   gh repo set-default <dono>/<repo>
-   gh repo set-default --view          # deve mostrar o fork
-   git remote -v                       # origin = fork; upstream = loonar-git/jfrog-usecases
-   ```
+| Onde | Valor |
+| --- | --- |
+| `.env` (`GH_REPO`) | `<dono>/<repo>` |
+| `platform/terraform/terraform.tfvars` (`github_repository`) | `<dono>/<repo>`: os mapeamentos OIDC só aceitam tokens de workflows desse repositório |
+| Relay do webhook (`GH_REPO` e token fine-grained, seção 7) | `<dono>/<repo>`, com o token restrito ao fork |
 
-   Abra todo PR da demo dentro do fork (base `main` do fork). Nunca abra PR da demo para o `loonar-git/jfrog-usecases`. Achou um erro no código ou nos guias? Corrija num branch criado a partir de `upstream/main`, sem dados da demo, e abra o PR desse branch para o original.
-3. **Ligue o GitHub Actions no fork.** O GitHub deixa os workflows de um fork desligados. Na aba Actions do fork, clique em "I understand my workflows, go ahead and enable them". Depois desligue os dois agendados, que falhariam sem o trial e as variáveis (com confirmação):
+Use um trial só seu. O Terraform cria o projeto `pyapp` e repositórios com nomes fixos (`pyapp-*`); dois forks no mesmo trial disputariam os mesmos recursos.
 
-   ```bash
-   gh workflow disable pyapp-frogbot-scan
-   gh workflow disable pyapp-image-rebuild
-   gh workflow list --all
-   ```
-
-   O Frogbot volta na seção 5; o rebuild, só no bloco 7 da demo (seção 8, passo 9).
-4. **Confira o ponto de partida.** O fork precisa estar como a demo espera: app na versão 1.4.2, sem tags de lançamento e com uma versão suportada.
-
-   ```bash
-   grep '^version' pyproject.toml                   # version = "1.4.2"
-   cat config/supported-versions.json               # ["1.4.2"]
-   git ls-remote --tags origin 'v*'                 # nada
-   ```
-
-5. **Troque os valores que apontam para o repositório.** Em todo lugar que pede o repositório GitHub, use o fork:
-
-   | Onde | Valor |
-   | --- | --- |
-   | `.env` (`GH_REPO`) | `<dono>/<repo>` |
-   | `platform/terraform/terraform.tfvars` (`github_repository`) | `<dono>/<repo>`: os mapeamentos OIDC só aceitam tokens de workflows desse repositório |
-   | Relay do webhook (`GH_REPO` e token fine-grained, seção 7) | `<dono>/<repo>`, com o token restrito ao fork |
-
-6. **Use um trial só seu.** O Terraform cria o projeto `pyapp` e repositórios com nomes fixos (`pyapp-*`). Dois forks no mesmo trial disputariam os mesmos recursos. Peça um trial Enterprise X próprio à JFrog e confira a validade antes de marcar a data.
-7. **Atualizações do original.** Para trazer melhorias do `loonar-git/jfrog-usecases`, sincronize o fork (botão Sync fork ou `git pull upstream main`) **antes** de preparar as cenas da seção 8. Depois disso, não sincronize: a demo já mudou `main` no fork.
-8. **Repetir a demo.** As cenas deixam versões, tags e dados no fork e no trial. Para apresentar de novo do zero, apague o fork, crie outro e use um trial novo, ou siga a seção 8 a partir de um estado limpo do trial (`terraform destroy` e `apply`, com confirmação).
+Para trazer melhorias do repositório original, sincronize o fork (botão Sync fork ou `git pull upstream main`) **antes** de preparar as cenas da seção 8. Depois disso, não sincronize: a preparação já mudou o `main` do fork.
 
 ## 1. Antes de tudo
 
-1. Verifique o e-mail da conta do trial. O Launcher pede isso "para liberar acesso total" e, sem ele, recursos podem falhar sem explicação.
-2. Confirme a data da demo. O trial vence em 24/12/2026. Se a demo passar disso, peça extensão à JFrog ou recrie o ambiente com o Terraform num trial novo.
-3. Instale as ferramentas: `scripts/install-prerequisites.sh`.
-4. Crie o `.env` a partir de `config/env.example` e rode `jf login`.
+1. Peça à JFrog um trial Enterprise X e verifique o e-mail da conta. O Launcher pede isso "para liberar acesso total" e, sem ele, recursos podem falhar sem explicação.
+2. Confira a validade do trial. Se ele vencer antes da data em que você vai usar o ambiente, peça extensão à JFrog ou recrie o ambiente com o Terraform num trial novo.
+3. Instale as ferramentas: `scripts/install-prerequisites.sh` (Ubuntu ou Debian, nativo ou WSL; veja o `README.md`).
+4. Crie o `.env` a partir de `config/env.example`, com `GH_REPO` do fork, e rode `jf login`.
 
-## 2. Plataforma como código (fase 2)
+## 2. Plataforma como código
 
 O Terraform usa um token de administrador só na sessão do shell, nunca em arquivo.
 
@@ -98,7 +70,7 @@ O provider não deixa combinar idade com `keep_last_n_versions`. As políticas u
 | Claims do token OIDC | GitHub Actions | Veja a seção 4 antes de confiar nos mapeamentos. |
 | Chart Helm em `pyapp-helm-local` | Máquina local, com `.env` e token de quem publica | Seção 5. O CI não publica o chart. |
 | Variáveis e ambientes do GitHub | GitHub | Seção 5. |
-| MCP Server da JFrog | Integrations → MCP Server → Set Up | Configure no Claude Code e teste a pergunta do bloco 8 do roteiro. |
+| MCP Server da JFrog | Integrations → MCP Server → Set Up | Configure no Claude Code e teste a pergunta do bloco 8 do `docs/demo.md`. |
 
 ## 4. Conferir as claims do token OIDC
 
@@ -139,11 +111,11 @@ Mudou o chart? Suba a `version` do `Chart.yaml`, publique de novo e atualize `PY
 Ambientes, em Settings → Environments:
 
 - `qa`: sem aprovação.
-- `prod`: revisores obrigatórios com quem tem o papel Release Manager. Confira se o plano do GitHub permite revisores em repositório privado; senão, use um repositório público de demo.
+- `prod`: revisores obrigatórios com quem tem o papel Release Manager. Fork público tem revisores obrigatórios em qualquer plano do GitHub; num fork privado, eles exigem plano pago.
 
 Nenhum segredo do GitHub é necessário para os workflows: todos autenticam por OIDC.
 
-Os workflows agendados `pyapp-frogbot-scan` (diário) e `pyapp-image-rebuild` (semanal) estão desligados no fork desde a seção 0. Depois das variáveis e do Terraform, religue o Frogbot, com confirmação. O rebuild fica desligado até o bloco 7 da demo (seção 8, passo 9):
+Os workflows agendados `pyapp-frogbot-scan` (diário) e `pyapp-image-rebuild` (semanal) estão desligados no fork desde o `docs/demo.md`. Depois das variáveis e do Terraform, religue o Frogbot. O rebuild fica desligado até o bloco 7 da demonstração:
 
 ```bash
 gh workflow list --all                    # confira o estado
@@ -156,20 +128,20 @@ gh workflow enable pyapp-frogbot-scan
 platform/check-trial.sh     # pergunta antes de gravar e antes de apagar os dados de teste
 ```
 
-Copie o resultado de `reports/check-trial-*.md` para `docs/progresso.md`. Decisões:
+Anote o resultado de `reports/check-trial-*.md` na seção 10. Como ler:
 
-- Passo 1 falhou: plano B. Os relatórios seguem como artefatos do build info, e a evidência entra no roteiro como recurso do Enterprise+. Não crie `ci/evidence.sh`.
-- Passo 1 passou: crie `ci/evidence.sh` e chame-o depois do `ci/finalize-build.sh`.
-- Passo 2 falhou: ajuste `ci/promote.sh` antes de usar o `pyapp-promote`.
+- Passo 1 (evidência assinada) falhou: o seu trial não cria evidência. No bloco 5, mostre o build info e o Release Bundle, e trate a evidência como recurso do Enterprise+.
+- Passo 1 passou: o trial cria evidência, mas o projeto ainda não a gera nos pipelines. O bloco 5 segue com build info e Release Bundle.
+- Passo 2 (promoção por repositório) falhou: o `pyapp-promote` não vai funcionar no seu trial. Registre o erro e avise os mantenedores do repositório original.
 
 ## 7. Relay do webhook do Xray
 
-O webhook do Xray aceita cabeçalhos personalizados (`headers` em `xray_webhook`), mas não corpo personalizado. O GitHub exige corpo próprio em `repository_dispatch`, então o relay continua necessário. Hospedagem escolhida: contêiner na máquina da demo, exposto por túnel temporário.
+O webhook do Xray aceita cabeçalhos personalizados (`headers` em `xray_webhook`), mas não corpo personalizado. O GitHub exige corpo próprio em `repository_dispatch`, então o relay continua necessário. Hospedagem: contêiner na sua máquina, exposto por túnel temporário.
 
 1. Gere o segredo compartilhado só no shell: `export RELAY_SECRET=$(openssl rand -hex 24)` e `export TF_VAR_relay_secret="$RELAY_SECRET"`.
 2. Suba em modo de registro: `tools/xray-webhook-relay/run-demo.sh log`. O script imprime o `relay_url`.
 3. Aplique o Terraform com `relay_url` (pede confirmação) e provoque uma violação na watch `pyapp-prod`.
-4. Pegue o payload em `tools/xray-webhook-relay/captures/` (fora do Git), anonimize-o e troque a fixture sintética `tests/fixtures/xray-violation.synthetic.json` por ele. Ajuste `relay/parser.py` se o formato real for diferente e rode os testes.
+4. Confira o payload em `tools/xray-webhook-relay/captures/` (fora do Git). Se o formato for diferente da fixture `tests/fixtures/xray-violation.synthetic.json`, o relay não acha pacote e CVE: use o disparo manual do bloco 7 e avise os mantenedores do repositório original, com o payload anonimizado.
 5. Crie um token fine-grained do GitHub só com Contents: write no seu fork. Exporte `GH_REPO` e `GH_TOKEN` no shell e suba em modo de envio: `run-demo.sh dispatch`.
 6. Reserva: disparo manual do `pyapp-image-rebuild`.
 
@@ -177,7 +149,7 @@ O endereço do túnel muda a cada execução. Reaplique o Terraform com o novo `
 
 ## 8. Dados da demo (spec §10)
 
-O roteiro precisa de quatro cenas prontas antes da demo:
+A demonstração precisa de quatro cenas prontas antes de começar:
 
 | Cena | Bloco | Como fica pronta |
 | --- | --- | --- |
@@ -195,7 +167,7 @@ Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso 
    docker buildx imagetools inspect <JF_HOST>/pyapp-docker/python:3.13.<patch>-slim
    ```
 
-3. **Portões em modo aviso e rebuild parado** (com confirmação; o `pyapp-image-rebuild` já está desligado desde a seção 0, confira com `gh workflow list --all`). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
+3. **Portões em modo aviso e rebuild parado** (com confirmação; o `pyapp-image-rebuild` já está desligado desde o fork, confira com `gh workflow list --all`). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
 
    ```bash
    terraform -chdir=platform/terraform apply -var xray_block=false -var prod_watch_active=false
@@ -235,7 +207,7 @@ Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso 
 
 7. **1.5.0 pronta para o bloco 3** (com confirmação). Num branch a partir de `main`: faça uma mudança visível no app, mude a versão para 1.5.0, refaça os locks com `--upgrade` (sem a versão vulnerável) e inclua `"1.5.0"` em `config/supported-versions.json`, mantendo `"1.4.2"`. Abra um PR: o job `candidate-image` do `pyapp-pr` confirma que a imagem passa no Xray. Faça o merge **sem criar a tag**; a tag `v1.5.0` sai ao vivo no bloco 3.
 8. **PR vulnerável** (com confirmação). Num branch a partir de `main`, troque a biblioteca pela versão vulnerável nos dois locks (`--upgrade-package '<biblioteca>==<versão vulnerável>'`) e abra o PR. Com o bloqueio ligado, o Frogbot reprova o PR e o job `candidate-image` falha. Deixe o PR aberto, sem merge; na demo, rode os jobs de novo para mostrar ao vivo.
-9. **Na demo, bloco 7:** `gh workflow enable pyapp-image-rebuild` e `terraform -chdir=platform/terraform apply -var prod_watch_active=true`, com confirmação. Aplique a watch `pyapp-prod` ao conteúdo existente (confira no trial a opção "Apply on existing content" ou a API equivalente). A violação dispara o webhook, o relay e o rebuild, que gera `1.4.2-2`; a 1.5.0, em dia, não ganha imagem nova. Reserva: disparo manual do `pyapp-image-rebuild`.
+9. **Na demonstração, bloco 7:** o rebuild e a watch de PROD só são ligados ao vivo. Os comandos estão no `docs/demo.md`, bloco 7.
 
 Conferência rápida das cenas antes da demo:
 
@@ -246,10 +218,9 @@ Conferência rápida das cenas antes da demo:
 
 ## 9. Checklist (spec §11)
 
-- [ ] Fork criado, `gh repo set-default` apontando para ele, Actions ligado e agendados desligados (seção 0).
+- [ ] Fork pronto, como pede o `docs/demo.md`: `gh repo set-default` apontando para ele, Actions ligado e agendados desligados.
 - [ ] `GH_REPO` e `github_repository` com o nome do fork; trial próprio.
-- [ ] E-mail da conta do trial verificado.
-- [ ] Data da demo confirmada diante do fim do trial (24/12/2026); se passar disso, pedir extensão à JFrog ou recriar o ambiente com o Terraform.
+- [ ] E-mail da conta do trial verificado e validade do trial conferida.
 - [ ] Terraform aplicado e passos da seção 3 feitos; Cleanup Policies ligadas.
 - [ ] Claims do token OIDC conferidas.
 - [ ] `platform/check-trial.sh` executado e resultado registrado.
@@ -259,7 +230,7 @@ Conferência rápida das cenas antes da demo:
 - [ ] Chart publicado em `pyapp-helm-local`; deploy testado pelo `pyapp-promote` em QA e volta de versão testada com o `pyapp-deploy` em QA.
 - [ ] Quatro cenas da seção 8 prontas: 1.4.2-1 em PROD, 1.4.3-1 em QA, commit da 1.5.0 em `main` sem tag e PR vulnerável aberto.
 - [ ] MCP Server configurado no Claude Code e pergunta do bloco 8 testada.
-- [ ] Caches dos remotes aquecidos na véspera e execução completa gravada como reserva.
+- [ ] Caches dos remotes aquecidos na véspera e, se for apresentar, execução completa gravada como reserva.
 
 ## 10. Registro
 
