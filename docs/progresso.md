@@ -355,3 +355,19 @@ Em 14/12/2026, a pedido do usuário:
 4. Testar `pr.yml` (inclusive `candidate-image`), lançamento, promoção, deploy e volta de versão; religar o `pyapp-frogbot-scan`.
 5. Capturar o payload real do Xray e ajustar o parser do relay.
 6. Preparar as quatro cenas e revisar o roteiro.
+
+### Documentação para uso por fork
+
+Em 14/12/2026, a pedido do usuário: o projeto passa a ser usado em demonstrações. Cada apresentador faz um fork e prepara a demo na própria cópia, com um trial da JFrog próprio.
+
+Feito:
+
+- `docs/preparacao.md`: seção 0 nova, "Seu fork do projeto": criar o fork (`gh repo fork --clone --default-branch-only`), fixar o fork como repositório padrão do `gh` (`gh repo set-default`), ligar o Actions e desligar os agendados no fork, conferir o ponto de partida (1.4.2, sem tags `v*`), trocar `GH_REPO`, `github_repository` e o token do relay pelo fork, usar trial próprio, quando sincronizar com o original e como repetir a demo. O texto de abertura, a seção 5, o passo 3 da seção 8 e o checklist passaram a falar do fork. Saiu do registro a linha dos workflows desligados no original, que continua nesta página.
+- `README.md`: seção "Usar em uma demonstração" no topo, lista de documentos, situação atual e tabela de ferramentas sem o estado de uma máquina específica. "Passos manuais pendentes" virou "Passos manuais", começando pelo fork.
+- `config/env.example` e `platform/terraform/terraform.tfvars.example`: comentário dizendo que o repositório é o fork.
+
+Decisões:
+
+- A numeração das seções do `docs/preparacao.md` foi mantida (fork na seção 0), porque o roteiro, o README e esta página citam as seções pelo número.
+- Flags do `gh` conferidas com `--help` (gh 2.106.1): `repo fork` tem `--clone`, `--default-branch-only`, `--org` e `--fork-name`; `repo set-default` tem `--view`.
+- O repositório original é privado. O guia avisa que o fork depende de a organização permitir fork de repositório privado e que revisores obrigatórios no ambiente `prod` exigem plano pago do GitHub em repositório privado.

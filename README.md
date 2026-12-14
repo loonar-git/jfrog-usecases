@@ -2,32 +2,52 @@
 
 Demonstração da Plataforma JFrog (trial Enterprise X) com um app Python. O app `pyapp` gera wheel, `requirements.lock` e imagem Docker. Os três passam pelos controles do Artifactory e do Xray e chegam a um cluster. A imagem ganha versão nova quando o sistema operacional ou uma biblioteca Python precisa de correção, mesmo sem mudança no app.
 
+## Usar em uma demonstração
+
+Este repositório é o modelo. Quem vai apresentar **faz um fork** e prepara a demo na própria cópia, com um trial da JFrog só seu. A demo cria commits, tags, PRs, variáveis e ambientes, por isso nunca roda no repositório original.
+
+1. Instale as ferramentas (seção [Ferramentas](#ferramentas)).
+2. Crie o fork e aponte o `gh` para ele: [docs/preparacao.md, seção 0](docs/preparacao.md#0-seu-fork-do-projeto).
+
+   ```bash
+   gh repo fork loonar-git/jfrog-usecases --clone --default-branch-only
+   cd jfrog-usecases
+   gh repo set-default <dono>/<repo>      # o seu fork
+   ```
+
+3. Ligue o GitHub Actions no fork e desligue os workflows agendados (seção 0).
+4. Siga o resto do [docs/preparacao.md](docs/preparacao.md) no fork: Terraform no seu trial, variáveis e ambientes do GitHub, chart, relay e as quatro cenas da demo.
+5. Apresente com o [docs/roteiro-demo.md](docs/roteiro-demo.md), que é rascunho e precisa de revisão humana antes de ir ao cliente.
+
+Em todo lugar que pede o repositório GitHub (`GH_REPO` no `.env`, `github_repository` no Terraform, token do relay), use o fork: `<dono>/<repo>`.
+
+## Documentos
+
+- Preparação, passo a passo: [docs/preparacao.md](docs/preparacao.md)
+- Roteiro da apresentação: [docs/roteiro-demo.md](docs/roteiro-demo.md)
+- Consultas de rastreio: [docs/consultas.md](docs/consultas.md)
 - Especificação: [docs/especificacao.md](docs/especificacao.md)
 - Andamento por fase: [docs/progresso.md](docs/progresso.md)
 - Regras de trabalho e convenções: [CLAUDE.md](CLAUDE.md)
 
 ## Situação
 
-Código das fases 0 a 7 escrito e verificado localmente (lint, testes, `terraform validate`, `helm lint`). **Nada rodou ainda contra o trial nem no GitHub.** O que falta testar está em [docs/progresso.md](docs/progresso.md); os passos manuais, em [docs/preparacao.md](docs/preparacao.md).
+Código das fases 0 a 7 alinhado à especificação `spec-final` e verificado localmente (lint, testes, `terraform validate`, `helm lint`). **O fluxo ainda não rodou de ponta a ponta contra um trial.** Quem preparar a primeira demo deve registrar o que falhar e abrir PR com a correção no repositório original. O que falta testar está em [docs/progresso.md](docs/progresso.md).
 
 ## Ferramentas
 
-Conferidas em 13/12/2026 no WSL (Linux).
-
-| Ferramenta | Uso | Situação |
-| --- | --- | --- |
-| Python 3.13 | App, testes e locks | Instalado (3.13.18) |
-| Docker com buildx | Build da imagem | Instalado (Docker 29.10.1, buildx 0.39.1) |
-| Terraform | Plataforma como código (fase 2) | Instalado (1.17.3) |
-| GitHub CLI (`gh`) | Variáveis, ambientes e workflows | Instalado (2.106.1) |
-| ShellCheck | Lint dos scripts | Instalado (0.11.0); o pre-commit também traz o seu |
-| jq | Leitura de JSON nos scripts | Instalado (1.8.1) |
-| uv | Ambientes Python e ferramentas | Instalado (0.13.9) |
-| **JFrog CLI (`jf`)** | Build info, varreduras, promoção | **Falta** |
-| **Helm** | Chart do app (fase 5) | **Falta** |
-| **pre-commit** | Hooks antes de cada commit | **Falta** |
-| Hadolint, actionlint, gitleaks | Lint de Dockerfile e workflows, segredos | Sem binário local; o pre-commit baixa cada um |
-| ruff, pip-tools, pytest, bandit | Lint, locks e testes | Chegam pelo `requirements-dev.lock` |
+| Ferramenta | Uso |
+| --- | --- |
+| Python 3.13 | App, testes e locks |
+| Docker com buildx | Build da imagem |
+| Terraform | Plataforma como código |
+| GitHub CLI (`gh`) | Fork, variáveis, ambientes, workflows e PRs |
+| JFrog CLI (`jf`) | Build info, varreduras e promoção |
+| Helm | Chart do app |
+| pre-commit | Hooks antes de cada commit |
+| ShellCheck, jq, uv | Lint dos scripts, JSON e ambientes Python |
+| Hadolint, actionlint, gitleaks | O pre-commit baixa cada um |
+| ruff, pip-tools, pytest, bandit | Chegam pelo `requirements-dev.lock` |
 
 O script `scripts/install-prerequisites.sh` instala o que falta no Ubuntu ou Debian, nativo ou no WSL. Ele pula o que já existe, usa só instaladores oficiais e pede `sudo` para apt e `/usr/local/bin`. O Docker fica de fora: no WSL, use o Docker Desktop com a integração WSL ativa.
 
@@ -52,7 +72,7 @@ scripts/install-prerequisites.sh --no-hooks  # instala sem rodar pre-commit inst
 
 ```bash
 scripts/install-prerequisites.sh
-cp config/env.example .env           # preencha JF_URL, JF_HOST, JF_OIDC_PROVIDER e GH_REPO
+cp config/env.example .env           # preencha JF_URL, JF_HOST, JF_OIDC_PROVIDER e GH_REPO (o fork)
 pre-commit install                   # hooks: ruff, shellcheck, hadolint, actionlint e gitleaks
 pre-commit run --all-files
 jf login                             # autenticação local na JFrog, sem token em arquivo
@@ -120,11 +140,10 @@ tools/xray-webhook-relay/   webhook do Xray para repository_dispatch (Python, s�
 docs/                       especificação, progresso, preparação, consultas e roteiro
 ```
 
-## Passos manuais pendentes
+## Passos manuais
 
 A lista completa, na ordem, está em [docs/preparacao.md](docs/preparacao.md). Os primeiros:
 
-- Rodar `scripts/install-prerequisites.sh` para instalar JFrog CLI, Helm e pre-commit.
-- Criar o `.env` a partir de `config/env.example`.
-- Verificar o e-mail da conta do trial antes de aplicar o Terraform.
-- Confirmar a data da demo: o trial vence em 24/12/2026.
+- Criar o fork, apontar o `gh` para ele, ligar o Actions e desligar os workflows agendados (seção 0).
+- Rodar `scripts/install-prerequisites.sh` e criar o `.env` a partir de `config/env.example`, com `GH_REPO` do fork.
+- Pedir um trial Enterprise X próprio, verificar o e-mail da conta e confirmar a validade antes de marcar a data.

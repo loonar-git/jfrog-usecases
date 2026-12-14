@@ -1,5 +1,5 @@
 # Copy to terraform.tfvars (git-ignored) and adjust.
-github_repository  = "owner/jfrog-usecases"
+github_repository  = "owner/jfrog-usecases" # your fork; OIDC accepts only its workflows
 oidc_provider_name = "github-pyapp"
 xray_block         = true
 prod_watch_active  = true
