@@ -21,3 +21,8 @@ output "oidc_identity_mappings" {
   description = "Identity mapping per workflow."
   value       = { for k, m in platform_oidc_identity_mapping.workflow : k => m.description }
 }
+
+output "cleanup_policies" {
+  description = "Cleanup Policy per repository (DEV and BuildKit cache only)."
+  value       = { for k, c in artifactory_package_cleanup_policy.pyapp : c.key => c.search_criteria.repos }
+}

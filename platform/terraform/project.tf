@@ -28,7 +28,7 @@ locals {
     dev   = "DEV"
     qa    = "${var.project_key}-QA"
     prod  = "PROD"
-    deps  = "${var.project_key}-DEPS"  # remotes and virtuals: resolution and remote caching
+    deps  = "${var.project_key}-DEPS"  # remotes, virtuals and the Helm chart: read-only inputs
     cache = "${var.project_key}-CACHE" # BuildKit cache: the only overwritable repository
   }
 }

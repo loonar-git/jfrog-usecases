@@ -26,6 +26,15 @@ Confira no `plan`, antes do `apply`:
 
 - O nome dos ambientes customizados do projeto (`pyapp-QA`, `pyapp-DEPS`, `pyapp-CACHE`). Se a plataforma usar outro formato, ajuste `local.env` em `platform/terraform/project.tf`.
 - Os estágios `pyapp-DEV` e `pyapp-QA` e o ciclo de vida. Se o provider recusar, crie os estágios na tela Stages & Lifecycle.
+- As Cleanup Policies (`pyapp-cleanup-*`): só nos repositórios de DEV e no `pyapp-docker-cache-local`, nunca em QA, PROD e `pyapp-pypi-release-local`. Confira se a plataforma aceita o nome com o prefixo do projeto e `included_projects` numa política de projeto.
+
+As Cleanup Policies nascem inativas, porque a API recusa criar política ativa. Depois do primeiro `apply`, confira na tela Cleanup Policies os critérios disponíveis no trial (idade, último download e versões a manter) e ligue as políticas com um segundo `apply`, com confirmação:
+
+```bash
+terraform -chdir=platform/terraform apply -var cleanup_enabled=true   # pede confirmação
+```
+
+O provider não deixa combinar idade com `keep_last_n_versions`. As políticas usam só idade: 30 dias em DEV e 14 no cache (`cleanup_dev_days` e `cleanup_cache_days`).
 
 ## 3. Passos que o Terraform não cobre
 
@@ -35,6 +44,7 @@ Confira no `plan`, antes do `apply`:
 | Chave `pyapp-rb` | Administration → Keys Management | Par de chaves para assinar o Release Bundle. A chave privada não sai da plataforma. |
 | Configuração do Frogbot para pip | Documentação do Frogbot v3 | O Frogbot precisa resolver pelo `pyapp-pypi` e instalar com `pip install --require-hashes -r requirements-dev.lock`. Confira na documentação onde a v3 recebe essa configuração. |
 | Claims do token OIDC | GitHub Actions | Veja a seção 4 antes de confiar nos mapeamentos. |
+| Chart Helm em `pyapp-helm-local` | Máquina local, com `.env` e token de quem publica | Seção 5. O CI não publica o chart. |
 | Variáveis e ambientes do GitHub | GitHub | Seção 5. |
 | MCP Server da JFrog | Integrations → MCP Server → Set Up | Configure no Claude Code e teste a pergunta do bloco 8 do roteiro. |
 
@@ -61,7 +71,18 @@ gh variable set JF_URL --body "https://<servidor>.jfrog.io"
 gh variable set JF_HOST --body "<servidor>.jfrog.io"
 gh variable set JF_OIDC_PROVIDER --body "github-pyapp"
 gh variable set PYAPP_BASE_DIGEST --body ""     # vazio, exceto na preparação dos dados da demo
+gh variable set PYAPP_CHART_VERSION --body "<versão do Chart.yaml publicada>"
 ```
+
+`PYAPP_CHART_VERSION` diz qual versão do chart o `promote.yml` e o `deploy.yml` implantam. A versão do chart é a do `deploy/helm/pyapp/Chart.yaml` e não segue a do app. Para publicar, com confirmação, porque grava no trial:
+
+```bash
+set -a; source .env; set +a                     # JF_HOST
+export JF_USER=<seu usuário>; read -rs JF_TOKEN && export JF_TOKEN   # token não aparece na tela
+./ci/publish-chart.sh                           # helm package e helm push da versão do Chart.yaml
+```
+
+Mudou o chart? Suba a `version` do `Chart.yaml`, publique de novo e atualize `PYAPP_CHART_VERSION`. Uma versão publicada não é regravada.
 
 Ambientes, em Settings → Environments:
 

@@ -19,7 +19,7 @@ locals {
       envs    = [local.env.dev, local.env.qa, local.env.prod]
       actions = ["READ_REPOSITORY", "READ_BUILD", "READ_RELEASE_BUNDLE", "TRIGGER_SECURITY"]
     }
-    # Publish in DEV: wheel, lock, reports, image, chart, build info and Release Bundle
+    # Publish in DEV: wheel, lock, reports, image, build info and Release Bundle
     ci-publish = {
       envs = [local.env.dev]
       actions = [
@@ -29,6 +29,8 @@ locals {
         "TRIGGER_SECURITY",
       ]
     }
+    # BuildKit cache, read only: the PR candidate image uses it without exporting (CACHE_EXPORT=0)
+    ci-cache-read = { envs = [local.env.cache], actions = ["READ_REPOSITORY"] }
     # BuildKit cache: the only place where overwrite is allowed
     ci-cache = {
       envs    = [local.env.cache]
@@ -42,13 +44,15 @@ locals {
         "READ_BUILD", "ANNOTATE_BUILD", "TRIGGER_SECURITY",
       ]
     }
+    # Manual deploy and rollback (deploy.yml): read images of QA and PROD; the chart is in DEPS
+    ci-deploy = { envs = [local.env.qa, local.env.prod], actions = ["READ_REPOSITORY"] }
   }
 
   # workflow file => roles
   identities = {
     reader = {
       workflows = ["pr.yml", "frogbot-scan.yml"]
-      roles     = ["ci-deps", "ci-read"]
+      roles     = ["ci-deps", "ci-read", "ci-cache-read"]
     }
     publisher = {
       workflows = ["release.yml", "rebuild.yml"]
@@ -57,6 +61,10 @@ locals {
     promoter = {
       workflows = ["promote.yml"]
       roles     = ["ci-deps", "ci-read", "ci-promote"]
+    }
+    deployer = {
+      workflows = ["deploy.yml"]
+      roles     = ["ci-deps", "ci-deploy"]
     }
   }
 

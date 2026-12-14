@@ -50,3 +50,21 @@ variable "banned_licenses" {
   type        = list(string)
   default     = ["AGPL-1.0", "AGPL-3.0", "SSPL-1.0", "BUSL-1.1"]
 }
+
+variable "cleanup_enabled" {
+  description = "Turns on the Cleanup Policies. The API creates them inactive: the first apply must use false."
+  type        = bool
+  default     = false
+}
+
+variable "cleanup_dev_days" {
+  description = "Age in days after which packages in the DEV repositories are deleted."
+  type        = number
+  default     = 30
+}
+
+variable "cleanup_cache_days" {
+  description = "Age in days after which BuildKit cache entries in pyapp-docker-cache-local are deleted."
+  type        = number
+  default     = 14
+}

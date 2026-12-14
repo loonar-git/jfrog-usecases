@@ -90,11 +90,12 @@ resource "artifactory_local_generic_repository" "stage" {
   depends_on           = [project_environment.custom]
 }
 
+# DEPS environment: read-only for every CI identity, so the deploy identity does not need to read DEV
 resource "artifactory_local_helmoci_repository" "helm" {
   key                  = "${local.p}-helm-local"
-  description          = "Helm chart (OCI)"
+  description          = "Helm chart (OCI), published by hand during preparation (ci/publish-chart.sh)"
   project_key          = project_project.pyapp.key
-  project_environments = [local.env.dev]
+  project_environments = [local.env.deps]
   xray_index           = true
   depends_on           = [project_environment.custom]
 }

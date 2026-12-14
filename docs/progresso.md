@@ -197,3 +197,30 @@ Verificações:
 | --- | --- |
 | `git check-ignore` dos três nomes | Ignorados |
 | `pre-commit run --all-files` | Todos os hooks passaram (inclusive gitleaks) |
+
+### Fase 2: Terraform
+
+Feito:
+
+- `platform/terraform/cleanup.tf`: quatro `artifactory_package_cleanup_policy` (Docker, PyPI e Generic de DEV, mais `pyapp-docker-cache-local`). Nenhuma em QA, PROD ou `pyapp-pypi-release-local`. Variáveis novas `cleanup_enabled` (padrão `false`), `cleanup_dev_days` (30) e `cleanup_cache_days` (14). Saída `cleanup_policies`.
+- `oidc.tf`: papel `ci-cache-read` (leitura do ambiente `CACHE`) dado à identidade `reader` do PR; papel `ci-deploy` (leitura de QA e PROD) e identidade `deployer`, mapeada ao `deploy.yml`, com `ci-deps` + `ci-deploy`. O `ci-publish` não fala mais em chart.
+- `repositories.tf`: `pyapp-helm-local` passou do ambiente DEV para `DEPS`.
+- `docs/preparacao.md`: conferência e ativação das Cleanup Policies, publicação manual do chart e variável `PYAPP_CHART_VERSION`. `README.md` atualizado.
+
+Decisões:
+
+- Atributos conferidos no schema do provider artifactory 12.11.14 (`terraform providers schema -json`). O provider não combina idade com `keep_last_n_versions`; as políticas usam só idade (`created_before_in_days`). Um mínimo de versões guardadas, como a §9 sugere, fica para conferir no trial.
+- A API cria a política inativa: o primeiro `apply` usa `cleanup_enabled=false` e um segundo `apply` liga as políticas.
+- O chart foi para o ambiente `DEPS` porque nenhuma identidade de CI publica nele (publicação manual) e todas já leem esse ambiente. Assim a identidade de deploy lê só QA, PROD e `DEPS`, sem acesso a DEV.
+- `ci-deps` tem `DEPLOY_CACHE_REPOSITORY`, que vale para cache de remotes e não dá escrita no `pyapp-helm-local`, que é local.
+
+A conferir no `plan` e no trial: prefixo exigido na chave de política de projeto; se `included_projects` é aceito em política de projeto; se o `apply` aceita `enabled=true` depois da criação.
+
+Verificações:
+
+| Verificação | Resultado |
+| --- | --- |
+| `terraform fmt -check` | Passou |
+| `terraform validate` | Passou |
+| `pre-commit run --all-files` | Todos os hooks passaram |
+| Testes no trial | Nenhum: sem `plan` nem `apply` |

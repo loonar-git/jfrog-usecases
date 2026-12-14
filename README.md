@@ -85,7 +85,7 @@ source ci/lib.sh && compile_runtime_lock requirements.lock && compile_dev_lock r
 | Fase | O que entrega | Como rodar |
 | --- | --- | --- |
 | 1. App | `src/pyapp`, testes, locks, `ci/check-lock.sh` | Seção anterior |
-| 2. Plataforma | `platform/terraform`, `platform/check-trial.sh` | `docs/preparacao.md`, seções 2 a 6 |
+| 2. Plataforma | `platform/terraform` (com Cleanup Policies em DEV e no cache), `platform/check-trial.sh` | `docs/preparacao.md`, seções 2 a 6; variáveis do GitHub, inclusive `PYAPP_CHART_VERSION`, na seção 5 |
 | 3. Imagem | `Dockerfile`, `ci/build-image.sh`, `ci/publish-image.sh` | No CI, ou localmente com `JF_HOST`, `JF_USER`, `JF_TOKEN`, `APP_VERSION` e `IMAGE_REV` |
 | 4. CI | `pr.yml`, `release.yml`, `frogbot-scan.yml`, `ci/finalize-build.sh` | PR para `main`; tag `vX.Y.Z` |
 | 5. Promoção e deploy | `ci/promote.sh`, `ci/deploy-kind.sh`, `promote.yml`, chart Helm | Chamado pelo lançamento (QA) ou manual (QA, PROD e rollback) |
@@ -114,7 +114,7 @@ ci/                         lib, check-lock, build-image, publish-image, publish
                             promote, deploy-kind, rebuild e install-scanners
 .github/workflows/          pr, release, promote, rebuild e frogbot-scan
 deploy/helm/pyapp/          chart do app, só por digest
-platform/terraform/         projeto, repositórios, Xray, OIDC e papéis
+platform/terraform/         projeto, repositórios, Xray, OIDC, papéis e Cleanup Policies
 platform/check-trial.sh     testa evidência, promoção e Release Bundle no trial
 tools/xray-webhook-relay/   webhook do Xray para repository_dispatch (Python, só biblioteca padrão)
 docs/                       especificação, progresso, preparação, consultas e roteiro
