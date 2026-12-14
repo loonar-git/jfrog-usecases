@@ -87,7 +87,7 @@ source ci/lib.sh && compile_runtime_lock requirements.lock && compile_dev_lock r
 | 1. App | `src/pyapp`, testes, locks, `ci/check-lock.sh` | Seção anterior |
 | 2. Plataforma | `platform/terraform` (com Cleanup Policies em DEV e no cache), `platform/check-trial.sh` | `docs/preparacao.md`, seções 2 a 6; variáveis do GitHub, inclusive `PYAPP_CHART_VERSION`, na seção 5 |
 | 3. Imagem | `Dockerfile`, `ci/build-image.sh`, `ci/publish-image.sh` | No CI, ou localmente com `JF_HOST`, `JF_USER`, `JF_TOKEN`, `APP_VERSION` e `IMAGE_REV` |
-| 4. CI | `pr.yml`, `release.yml`, `frogbot-scan.yml`, `ci/finalize-build.sh` | PR para `main`; tag `vX.Y.Z` |
+| 4. CI | `pr.yml` (com imagem candidata, sem publicar), `release.yml`, `frogbot-scan.yml`, `ci/finalize-build.sh` | PR para `main`; tag `vX.Y.Z`. O chart sai à mão com `ci/publish-chart.sh` (`docs/preparacao.md`, seção 5) |
 | 5. Promoção e deploy | `ci/promote.sh`, `ci/deploy-kind.sh`, `promote.yml`, chart Helm | Chamado pelo lançamento (QA) ou manual (QA, PROD e rollback) |
 | 6. Rebuild | `ci/rebuild.sh`, `rebuild.yml`, `tools/xray-webhook-relay` | Agenda semanal, webhook do Xray, merge de lock ou manual |
 | 7. Demo | `docs/consultas.md`, `docs/roteiro-demo.md`, `docs/preparacao.md` | `docs/preparacao.md`, seção 8 |

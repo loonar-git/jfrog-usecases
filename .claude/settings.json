@@ -15,7 +15,6 @@
       "Bash(terraform -chdir=* destroy)",
       "Bash(terraform -chdir=* import *)",
       "Bash(terraform -chdir=* state *)",
-
       "Bash(jf rt u *)",
       "Bash(jf rt upload *)",
       "Bash(jf rt mv *)",
@@ -62,7 +61,6 @@
       "Bash(jf atc *)",
       "Bash(jf access-token-create *)",
       "Bash(jf ds *)",
-
       "Bash(curl * -X *)",
       "Bash(curl * --request *)",
       "Bash(curl * -d *)",
@@ -71,11 +69,9 @@
       "Bash(curl * --upload-file *)",
       "Bash(curl * -F *)",
       "Bash(curl * --form*)",
-
       "Bash(git push *)",
       "Bash(git push)",
       "Bash(git tag *)",
-
       "Bash(gh workflow run *)",
       "Bash(gh workflow enable *)",
       "Bash(gh workflow disable *)",
@@ -98,18 +94,15 @@
       "Bash(gh api * --field *)",
       "Bash(gh api * --raw-field *)",
       "Bash(gh api * --input *)",
-
       "Bash(docker push *)",
       "Bash(docker login *)",
       "Bash(docker buildx build * --push*)",
-
       "Bash(helm push *)",
       "Bash(helm install *)",
       "Bash(helm upgrade *)",
       "Bash(helm uninstall *)",
       "Bash(helm rollback *)",
       "Bash(helm registry login *)",
-
       "Bash(kubectl apply *)",
       "Bash(kubectl create *)",
       "Bash(kubectl delete *)",
@@ -119,10 +112,25 @@
       "Bash(kubectl scale *)",
       "Bash(kubectl set *)",
       "Bash(kubectl rollout *)",
-
       "Bash(aws *)",
       "Bash(gcloud *)",
-      "Bash(az *)"
+      "Bash(az *)",
+      "Bash(./ci/publish-chart.sh*)",
+      "Bash(ci/publish-chart.sh*)",
+      "Bash(./ci/publish-image.sh*)",
+      "Bash(ci/publish-image.sh*)",
+      "Bash(./ci/finalize-build.sh*)",
+      "Bash(ci/finalize-build.sh*)",
+      "Bash(./ci/promote.sh*)",
+      "Bash(ci/promote.sh*)",
+      "Bash(./ci/deploy.sh*)",
+      "Bash(ci/deploy.sh*)",
+      "Bash(./ci/deploy-kind.sh*)",
+      "Bash(ci/deploy-kind.sh*)",
+      "Bash(./ci/rebuild.sh*)",
+      "Bash(ci/rebuild.sh*)",
+      "Bash(./platform/check-trial.sh*)",
+      "Bash(platform/check-trial.sh*)"
     ],
     "deny": [
       "Read(./.env)",

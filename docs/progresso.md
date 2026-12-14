@@ -247,3 +247,30 @@ Verificações:
 | `jf_require_flags` contra a CLI 2.137.0 | Passou |
 | `pre-commit run --all-files` | Todos os hooks passaram |
 | Build e publicação da imagem | Não rodou: precisa do trial |
+
+### Fase 4: CI de PR e lançamento
+
+Feito:
+
+- `pr.yml`: job novo `candidate-image`. Gera o wheel, constrói a imagem `pyapp:<versão>-pr<número>` com `CACHE_EXPORT=0` e `IMAGE_REV=pr<número>` pelo `ci/build-image.sh` e roda `jf docker scan --project=pyapp`. Se a política barrar, o job falha. Nada é publicado: sem push, upload ou build info. Usa a identidade OIDC de leitura, que lê o cache pelo papel `ci-cache-read` da fase 2.
+- `release.yml`, na ordem do anexo B: testes e wheel → imagem (varredura, push, propriedades e SBOM) → upload de wheel, lock e relatórios → `finalize-build.sh`. Se o Xray barrar a imagem, nada sobe. Saíram o passo do chart e o `setup-helm`.
+- `ci/publish-chart.sh`: usa a `version` do `Chart.yaml`, roda à mão e recusa publicar uma versão que já existe em `pyapp-helm-local`. No fim, mostra o comando de `gh variable set PYAPP_CHART_VERSION`.
+- `deploy/helm/pyapp/Chart.yaml`: versão própria `1.0.0`, sem `appVersion`. O rótulo `app.kubernetes.io/version` virou `helm.sh/chart`, porque a versão da imagem vem do digest.
+- `.claude/settings.json`: `ask` para os scripts que gravam no trial (`publish-chart`, `publish-image`, `finalize-build`, `promote`, `deploy`, `deploy-kind`, `rebuild` e `platform/check-trial.sh`). Antes, rodar um script escapava das regras de `jf` e `helm`. O `jq` tirou as linhas em branco da lista.
+- `README.md` atualizado.
+
+Decisões:
+
+- `disable-auto-build-publish: "true"` em todos os `setup-jfrog-cli`, inclusive no job novo. O `frogbot-scan.yml` e o job `frogbot` do PR não usam essa action.
+- A imagem candidata tem nome local, sem registro (`pyapp:<versão>-pr<n>`), para não haver push por engano.
+- Transitório até a fase 5: o `ci/deploy-kind.sh` ainda pede o chart com `--version "$APP_VERSION"`, que não existe mais. A fase 5 troca pelo `ci/deploy.sh` com `CHART_VERSION`.
+
+Verificações:
+
+| Verificação | Resultado |
+| --- | --- |
+| actionlint (pre-commit) | Sem aviso |
+| `shellcheck -x ci/publish-chart.sh` | Sem aviso |
+| `helm lint --strict` e `helm template` com digest de exemplo | Passaram; sem digest, falha como esperado |
+| `pre-commit run --all-files` | Todos os hooks passaram |
+| Workflows e publicação do chart | Não rodaram: precisam do GitHub e do trial |

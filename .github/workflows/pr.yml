@@ -81,6 +81,49 @@ jobs:
           path: reports/
           retention-days: 14
 
+  candidate-image:
+    # Builds the PR image like the release, reads the BuildKit cache without exporting it and
+    # scans it with the project policies. Nothing is published: no push, no upload, no build info.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write                        # OIDC with JFrog
+    env:
+      CACHE_EXPORT: "0"                      # the PR only reads the cache
+      IMAGE_REV: pr${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - id: jf
+        uses: jfrog/setup-jfrog-cli@6675b0cafba62cbd35fa7ea400b8add57b450719 # v5.3.7
+        with:
+          oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
+          disable-auto-build-publish: "true"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.JF_HOST }}
+          username: ${{ steps.jf.outputs.oidc-user }}
+          password: ${{ steps.jf.outputs.oidc-token }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Wheel
+        run: |
+          jf pip-config --repo-resolve=pyapp-pypi
+          jf pip install --require-hashes -r requirements-dev.lock
+          P=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          echo "APP_VERSION=$P" >> "$GITHUB_ENV"
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m build --wheel --no-isolation
+      - name: Candidate image
+        env:
+          JF_USER: ${{ steps.jf.outputs.oidc-user }}
+          JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
+        run: ./ci/build-image.sh "pyapp:${APP_VERSION}-${IMAGE_REV}"
+      - name: Xray scan of the candidate image (fails the job if a policy blocks)
+        run: jf docker scan "pyapp:${APP_VERSION}-${IMAGE_REV}" --project=pyapp
+
   frogbot:
     runs-on: ubuntu-latest
     permissions:
