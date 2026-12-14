@@ -299,3 +299,19 @@ Verificações:
 | `helm lint --strict` com digest de exemplo | Passou |
 | actionlint e `pre-commit run --all-files` | Todos os hooks passaram |
 | Promoção, deploy e volta de versão | Não rodaram: precisam do GitHub e do trial |
+
+### Fase 6: rebuild
+
+Feito: `ci/rebuild.sh` grava a comparação de pacotes com os nomes do anexo D, na raiz e ignorados pelo Git (fase 0): `pacotes-ref.txt`, `pacotes-cand.txt` e `mudancas.txt`. O arquivo publicado em `pyapp-generic-dev-local/pyapp/<versão>/<N>/` passou de `changes.txt` para `mudancas.txt`.
+
+Sem outra mudança: o `rebuild.yml` já atendia à especificação nova. Ele dispara o `pyapp-promote` para QA, que agora implanta pelo `ci/deploy.sh` da fase 5. Continua pendente capturar um payload real do Xray para o parser do relay.
+
+Verificações:
+
+| Verificação | Resultado |
+| --- | --- |
+| `shellcheck -x ci/rebuild.sh` | Sem aviso |
+| `jf_require_flags` de `rt download --flat` e `rt search --build` contra a CLI 2.137.0 | Passou |
+| `pytest` do relay | 9 testes passaram |
+| `pre-commit run --all-files` | Todos os hooks passaram |
+| Rebuild no trial | Não rodou |

@@ -67,15 +67,15 @@ pacotes() {
   docker run --rm --entrypoint sh "$1" -c \
     "dpkg-query -W -f='\${Package}=\${Version}\n'; python --version; pip freeze --all" | sort
 }
+# Lists and diff in the working tree (git-ignored), with the names of the spec (annex D)
 docker pull -q "$REF" > /dev/null
-mkdir -p reports
-pacotes "$REF" > reports/packages-ref.txt
-pacotes "$CAND" > reports/packages-cand.txt
-if diff reports/packages-ref.txt reports/packages-cand.txt > reports/changes.txt; then
+pacotes "$REF" > pacotes-ref.txt
+pacotes "$CAND" > pacotes-cand.txt
+if diff pacotes-ref.txt pacotes-cand.txt > mudancas.txt; then
   echo "Nothing changed compared with ${APP_VERSION}-${N}: no new version."
   exit 0
 fi
-cat reports/changes.txt
+cat mudancas.txt
 
 # 6. Smoke test: health and image version
 docker run -d --name pyapp-smoke -p 8080:8080 "$CAND" > /dev/null
@@ -91,7 +91,7 @@ versao=$(curl -fsS http://127.0.0.1:8080/version)
 ./ci/publish-image.sh "$CAND"
 D="pyapp-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
 jf rt upload requirements.lock "$D/"
-jf rt upload reports/changes.txt "$D/"
+jf rt upload mudancas.txt "$D/"
 
 # Passes the published version to the next workflow steps (finalize-build and promotion)
 gh_env "APP_VERSION=$APP_VERSION"
