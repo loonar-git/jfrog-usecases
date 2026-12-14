@@ -11,7 +11,7 @@ on:
       alvo:
         type: string
         required: true
-  workflow_dispatch:                         # manual QA, PROD and rollback
+  workflow_dispatch:                         # manual QA and PROD; rollback is in deploy.yml
     inputs:
       build_name:
         description: pyapp or pyapp-image-rebuild
@@ -20,23 +20,19 @@ on:
         type: choice
         options: [pyapp, pyapp-image-rebuild]
       build_number:
-        description: Build number (ignored when rollback_tag is set)
-        required: false
-        default: ""
+        description: Build number (pyapp-image-rebuild uses <run>-<app version>)
+        required: true
       alvo:
         required: true
         type: choice
         options: [qa, prod]
-      rollback_tag:
-        description: "Rollback: image tag X.Y.Z-N already in the target stage; skips the promotion"
-        required: false
-        default: ""
 permissions:
   contents: read
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
   JFROG_CLI_BUILD_PROJECT: pyapp
+  CHART_VERSION: ${{ vars.PYAPP_CHART_VERSION }}
 jobs:
   promote:
     runs-on: ubuntu-latest
@@ -57,8 +53,7 @@ jobs:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
           disable-auto-build-publish: "true"
       - name: Xray gate and promotion
-        id: promote
-        if: inputs.rollback_tag == ''
+        id: promo
         env:
           B: ${{ inputs.build_name }}
           N: ${{ inputs.build_number }}
@@ -75,10 +70,11 @@ jobs:
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           cluster_name: pyapp-${{ inputs.alvo }}
+      # Cluster access: kind inside the job (destination chosen for the demo)
       - name: Deploy by digest and environment tests
         env:
           JF_USER: ${{ steps.jf.outputs.oidc-user }}
           JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
           ALVO: ${{ inputs.alvo }}
-          TAG: ${{ inputs.rollback_tag || steps.promote.outputs.image_tag }}
-        run: ./ci/deploy-kind.sh "$ALVO" "$TAG"
+          TAG: ${{ steps.promo.outputs.tag }}
+        run: ./ci/deploy.sh "$ALVO" "$TAG"

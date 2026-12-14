@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# ci/deploy-kind.sh <qa|prod> <X.Y.Z-N> — deploys the image by digest to the kind cluster of the job
-# and runs the environment tests. Needs JF_HOST, JF_USER, JF_TOKEN, docker login to JF_HOST and kubectl.
-# The cluster lives only during the job (destination chosen for the demo: kind inside the job).
+# ci/deploy.sh <qa|prod> <X.Y.Z-N> — deploys the image by digest and runs the environment tests.
+# With the previous tag, it rolls back: the image is still in the stage repository, nothing is rebuilt
+# or promoted again. Called by promote.yml (after the promotion) and deploy.yml (manual and rollback).
+# Needs JF_HOST, JF_USER, JF_TOKEN, CHART_VERSION (GitHub variable PYAPP_CHART_VERSION),
+# docker login to JF_HOST and kubectl pointing to the cluster.
+# Demo destination: kind created inside the job, so the cluster lives only during the job.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
@@ -9,13 +12,13 @@ source ci/lib.sh
 [ $# -eq 2 ] || die "usage: $0 <qa|prod> <X.Y.Z-N>"
 ALVO="$1"; TAG="$2"
 [[ "$ALVO" =~ ^(qa|prod)$ ]] || die "invalid target: $ALVO"
-[[ "$TAG" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+$ ]] || die "invalid image tag: $TAG"
-APP_VERSION="${BASH_REMATCH[1]}"
-require_env JF_HOST JF_USER JF_TOKEN
+[[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || die "invalid image tag: $TAG (e.g. 1.5.0-1)"
+require_env JF_HOST JF_USER JF_TOKEN CHART_VERSION
+[[ "$CHART_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid CHART_VERSION: $CHART_VERSION"
 NS="pyapp-$ALVO"
 REPO="$JF_HOST/pyapp-docker-${ALVO}-local/pyapp"
 
-# Digest approved in the promotion; the deploy never uses the tag
+# Only what is in the stage repository, and always by digest; the deploy never uses the tag
 DIGEST=$(docker buildx imagetools inspect "$REPO:$TAG" | awk '/^Digest:/{print $2; exit}')
 [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || die "digest not found for $REPO:$TAG"
 echo "Deploying $REPO@$DIGEST ($TAG)"
@@ -35,7 +38,7 @@ kubectl -n "$NS" create secret generic jfrog-pull --type=kubernetes.io/dockercon
   --from-file=.dockerconfigjson="$tmp/config.json" --dry-run=client -o yaml | kubectl apply -f -
 
 printf '%s' "$JF_TOKEN" | helm registry login "$JF_HOST" --username "$JF_USER" --password-stdin
-helm upgrade --install pyapp "oci://${JF_HOST}/pyapp-helm-local/pyapp" --version "$APP_VERSION" \
+helm upgrade --install pyapp "oci://${JF_HOST}/pyapp-helm-local/pyapp" --version "$CHART_VERSION" \
   --namespace "$NS" --wait --timeout 5m \
   --set image.repository="$REPO" --set image.digest="$DIGEST" \
   --set "imagePullSecrets[0].name=jfrog-pull"
@@ -50,3 +53,4 @@ echo "$versao"
 running=$(kubectl -n "$NS" get deploy pyapp -o jsonpath='{.spec.template.spec.containers[0].image}')
 [ "$running" = "$REPO@$DIGEST" ] || die "deployment runs $running, expected $REPO@$DIGEST"
 helm -n "$NS" history pyapp
+echo "Deployed to $ALVO: $REPO@$DIGEST ($TAG, chart $CHART_VERSION)"

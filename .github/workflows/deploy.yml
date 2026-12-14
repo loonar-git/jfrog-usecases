@@ -1,0 +1,56 @@
+name: pyapp-deploy                           # manual deploy and rollback, without a new build
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        required: true
+        type: choice
+        options: [qa, prod]
+      tag:
+        description: Image tag already in the stage (e.g. 1.5.0-1); for a rollback, the previous one
+        required: true
+permissions:
+  contents: read
+env:
+  JF_URL: ${{ vars.JF_URL }}
+  JF_HOST: ${{ vars.JF_HOST }}
+  JFROG_CLI_BUILD_PROJECT: pyapp
+  CHART_VERSION: ${{ vars.PYAPP_CHART_VERSION }}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.ambiente }}      # prod asks for approval also for a rollback
+    permissions:
+      contents: read
+      id-token: write                        # OIDC with JFrog (deploy identity: reads QA and PROD)
+    concurrency:
+      group: pyapp-deploy-${{ inputs.ambiente }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: jf
+        uses: jfrog/setup-jfrog-cli@6675b0cafba62cbd35fa7ea400b8add57b450719 # v5.3.7
+        with:
+          oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
+          disable-auto-build-publish: "true"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.JF_HOST }}
+          username: ${{ steps.jf.outputs.oidc-user }}
+          password: ${{ steps.jf.outputs.oidc-token }}
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      # Cluster access: kind inside the job (destination chosen for the demo)
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: pyapp-${{ inputs.ambiente }}
+      - name: Deploy by digest and environment tests
+        env:
+          JF_USER: ${{ steps.jf.outputs.oidc-user }}
+          JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
+          AMB: ${{ inputs.ambiente }}
+          TAG: ${{ inputs.tag }}
+        run: ./ci/deploy.sh "$AMB" "$TAG"

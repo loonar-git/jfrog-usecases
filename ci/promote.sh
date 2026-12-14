@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ci/promote.sh <build> <number> <qa|prod> — Xray gate and promotion repository by repository
-# Prints the promoted image tag (X.Y.Z-N) and writes image_tag to GITHUB_OUTPUT.
+# Returns the promoted image tag (X.Y.Z-N): output "tag" in GitHub Actions, for ci/deploy.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
@@ -34,5 +34,5 @@ TAG=$(jf rt search --build="$B/$N" "pyapp-docker-${PARA}-local/pyapp/*/manifest.
   | jq -r '.[].path' | sed -E 's|^[^/]+/pyapp/([^/]+)/manifest\.json$|\1|' | sort -u)
 [ "$(wc -l <<<"$TAG")" -eq 1 ] && [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] \
   || die "expected one image in pyapp-docker-${PARA}-local for $B/$N, got: $TAG"
-echo "image_tag=$TAG"
-gh_output "image_tag=$TAG"
+gh_output "tag=$TAG"
+echo "Promoted to ${PARA}: pyapp:$TAG"

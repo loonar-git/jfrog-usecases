@@ -274,3 +274,28 @@ Verificações:
 | `helm lint --strict` e `helm template` com digest de exemplo | Passaram; sem digest, falha como esperado |
 | `pre-commit run --all-files` | Todos os hooks passaram |
 | Workflows e publicação do chart | Não rodaram: precisam do GitHub e do trial |
+
+### Fase 5: promoção, deploy e volta de versão
+
+Feito:
+
+- `ci/promote.sh`: devolve a tag promovida na saída `tag` (anexo G), no lugar de `image_tag`.
+- `ci/deploy.sh <qa|prod> <X.Y.Z-N>` (anexo H): substitui o `ci/deploy-kind.sh`, com histórico preservado pelo `git mv`. Lê o digest da tag no repositório do ambiente e implanta o chart na versão `CHART_VERSION` (variável `PYAPP_CHART_VERSION`). Mantém o pull secret criado de arquivo temporário e os testes de ambiente: `/health`, `/version` com a tag e a imagem em execução igual a `repositório@digest`.
+- `promote.yml`: sem `rollback_tag`; `build_number` passou a ser obrigatório; `CHART_VERSION` no `env`; o deploy usa `steps.promo.outputs.tag` e o `ci/deploy.sh`.
+- `deploy.yml` novo (`pyapp-deploy`): `workflow_dispatch` com `ambiente` e `tag`, ambiente do GitHub (PROD pede aprovação também para voltar versão), `setup-jfrog-cli` com `disable-auto-build-publish: "true"`, kind no job e `ci/deploy.sh`. Usa a identidade OIDC `deployer` da fase 2.
+- `.claude/settings.json` e `README.md` sem referências ao `deploy-kind.sh`.
+
+Decisões:
+
+- O destino continua kind dentro do job, por escolha do usuário. A volta de versão pelo `pyapp-deploy` implanta o digest anterior num cluster novo: mostra o fluxo (tag anterior, digest, nada reconstruído), mas não a troca num cluster vivo.
+- Os testes de ambiente ficaram no `ci/deploy.sh`, e não num passo do workflow, para valer igual na promoção e no deploy manual.
+- O login do Helm no registro fica dentro do script, com `--password-stdin`, como antes. O anexo H faz esse login no workflow; o efeito é o mesmo.
+
+Verificações:
+
+| Verificação | Resultado |
+| --- | --- |
+| `shellcheck -x` de `ci/deploy.sh` e `ci/promote.sh` | Sem aviso |
+| `helm lint --strict` com digest de exemplo | Passou |
+| actionlint e `pre-commit run --all-files` | Todos os hooks passaram |
+| Promoção, deploy e volta de versão | Não rodaram: precisam do GitHub e do trial |

@@ -125,8 +125,6 @@
       "Bash(ci/promote.sh*)",
       "Bash(./ci/deploy.sh*)",
       "Bash(ci/deploy.sh*)",
-      "Bash(./ci/deploy-kind.sh*)",
-      "Bash(ci/deploy-kind.sh*)",
       "Bash(./ci/rebuild.sh*)",
       "Bash(ci/rebuild.sh*)",
       "Bash(./platform/check-trial.sh*)",
