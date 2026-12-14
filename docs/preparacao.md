@@ -91,6 +91,13 @@ Ambientes, em Settings → Environments:
 
 Nenhum segredo do GitHub é necessário para os workflows: todos autenticam por OIDC.
 
+Workflows agendados desligados desde 14/12/2026, para não falharem antes da preparação: `pyapp-frogbot-scan` (diário) e `pyapp-image-rebuild` (semanal). Depois das variáveis e do Terraform, religue o Frogbot, com confirmação. O rebuild fica desligado até o bloco 7 da demo (seção 8, passo 9):
+
+```bash
+gh workflow list --all                    # confira o estado
+gh workflow enable pyapp-frogbot-scan
+```
+
 ## 6. Teste do trial: `platform/check-trial.sh`
 
 ```bash
@@ -136,7 +143,7 @@ Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso 
    docker buildx imagetools inspect <JF_HOST>/pyapp-docker/python:3.13.<patch>-slim
    ```
 
-3. **Portões em modo aviso e rebuild parado** (com confirmação). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
+3. **Portões em modo aviso e rebuild parado** (com confirmação; o `pyapp-image-rebuild` já está desligado desde 14/12/2026, confira com `gh workflow list --all`). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
 
    ```bash
    terraform -chdir=platform/terraform apply -var xray_block=false -var prod_watch_active=false
@@ -193,6 +200,7 @@ Conferência rápida das cenas antes da demo:
 - [ ] Claims do token OIDC conferidas.
 - [ ] `platform/check-trial.sh` executado e resultado registrado.
 - [ ] Variáveis e ambientes do GitHub criados, inclusive `PYAPP_CHART_VERSION`; revisores do `prod` confirmados.
+- [ ] `pyapp-frogbot-scan` religado; `pyapp-image-rebuild` desligado até o bloco 7.
 - [ ] Relay hospedado e webhook testado com payload real; parser ajustado.
 - [ ] Chart publicado em `pyapp-helm-local`; deploy testado pelo `pyapp-promote` em QA e volta de versão testada com o `pyapp-deploy` em QA.
 - [ ] Quatro cenas da seção 8 prontas: 1.4.2-1 em PROD, 1.4.3-1 em QA, commit da 1.5.0 em `main` sem tag e PR vulnerável aberto.
@@ -203,4 +211,5 @@ Conferência rápida das cenas antes da demo:
 
 | Data | Passo | Valor escolhido ou resultado |
 | --- | --- | --- |
+| 14/12/2026 | Workflows agendados | `pyapp-frogbot-scan` e `pyapp-image-rebuild` desligados no GitHub até a preparação |
 | | | |

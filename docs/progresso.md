@@ -339,12 +339,19 @@ Verificações:
 | Verificação geral do branch: ruff, `pytest` (11 testes, cobertura de 100%), Bandit, `terraform fmt -check` e `validate`, `helm lint --strict` | Tudo passou |
 | Cenas no trial | Não preparadas: exigem `terraform apply`, tags, push e workflows, com confirmação |
 
+### Merge, push e workflows desligados
+
+Em 14/12/2026, a pedido do usuário:
+
+- Merge do `atualiza-codigo` em `main` por avanço direto (`ec1a838`) e branch local apagado.
+- Primeiro push de `main` para `loonar-git/jfrog-usecases`; o `main` remoto não existia. Nenhum workflow rodou com o push. A tag `spec-final` ficou só na máquina local.
+- `pyapp-frogbot-scan` e `pyapp-image-rebuild` desligados no GitHub (`gh workflow disable`), porque os agendamentos falhariam sem o trial e as variáveis. Religar o Frogbot está em `docs/preparacao.md`, seção 5; o rebuild só religa no bloco 7.
+
 ### Pendências, na ordem (atualizadas)
 
-1. Revisar o branch `atualiza-codigo` e decidir o merge em `main`.
-2. Conferir com `--help` os comandos da JFrog CLI ainda sem guarda: `jf pip-config`, `jf pip install`, `jf audit`, `jf docker push`, `jf rt set-props`, `jf rt build-collect-env`, `jf rt build-add-git`, `jf rt build-publish`, `jf build-scan` e `jf evd`.
-3. Seguir `docs/preparacao.md`: e-mail do trial, `terraform plan` e `apply` (conferindo os pontos das Cleanup Policies), passos manuais, chart publicado, claims do OIDC, variáveis e ambientes do GitHub.
-4. Rodar `platform/check-trial.sh` e decidir o plano B da evidência.
-5. Primeiro push; testar `pr.yml` (inclusive `candidate-image`), lançamento, promoção, deploy e volta de versão.
-6. Capturar o payload real do Xray e ajustar o parser do relay.
-7. Preparar as quatro cenas e revisar o roteiro.
+1. Conferir com `--help` os comandos da JFrog CLI ainda sem guarda: `jf pip-config`, `jf pip install`, `jf audit`, `jf docker push`, `jf rt set-props`, `jf rt build-collect-env`, `jf rt build-add-git`, `jf rt build-publish`, `jf build-scan` e `jf evd`.
+2. Seguir `docs/preparacao.md`: e-mail do trial, `terraform plan` e `apply` (conferindo os pontos das Cleanup Policies), passos manuais, chart publicado, claims do OIDC, variáveis e ambientes do GitHub.
+3. Rodar `platform/check-trial.sh` e decidir o plano B da evidência.
+4. Testar `pr.yml` (inclusive `candidate-image`), lançamento, promoção, deploy e volta de versão; religar o `pyapp-frogbot-scan`.
+5. Capturar o payload real do Xray e ajustar o parser do relay.
+6. Preparar as quatro cenas e revisar o roteiro.
