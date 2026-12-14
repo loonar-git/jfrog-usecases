@@ -4,9 +4,39 @@ Projeto-base da demonstração **Plataforma JFrog na prática: do commit à prod
 
 A imagem ganha versão nova quando o sistema operacional ou uma biblioteca Python recebe correção de segurança, mesmo sem mudança no código: `pyapp:1.4.2-1`, depois `1.4.2-2`, depois `1.4.2-3`.
 
+```mermaid
+flowchart LR
+  gatilho(["Commit, PR<br/>ou tag"]) --> ci
+  subgraph fontes["Fontes públicas"]
+    pypi["PyPI"]
+    hub["Docker Hub"]
+    deb["Debian"]
+  end
+  subgraph art["Artifactory: projeto pyapp"]
+    rem["Remotes e virtuais<br/>cache e controle"]
+    dev["DEV"] -->|"promoção, sem novo build"| qa["QA"]
+    qa -->|"promoção, com aprovação"| prod["PROD"]
+  end
+  ci["GitHub Actions<br/>login por OIDC<br/>wheel, lock, imagem<br/>e build info"]
+  k8s["Kubernetes<br/>imagem pelo digest"]
+  xray{{"Xray<br/>barra PR, build<br/>e promoção"}}
+  relay["Relay do webhook"]
+  pypi --> rem
+  hub --> rem
+  deb --> rem
+  rem --> ci
+  ci -->|publica| dev
+  qa -->|implanta| k8s
+  prod -->|implanta| k8s
+  xray -.->|vigia| art
+  xray -.->|varre| ci
+  xray -->|"CVE nova em PROD"| relay
+  relay -->|"rebuild: X.Y.Z-N+1"| ci
+```
+
 Com este repositório você reproduz a demonstração no seu próprio ambiente: um fork no GitHub e um trial da JFrog.
 
-## O que a demonstração mostra
+## O que a demonstração cobre:
 
 | Tema | O que você vê funcionando | Blocos |
 | --- | --- | --- |
@@ -14,13 +44,35 @@ Com este repositório você reproduz a demonstração no seu próprio ambiente: 
 | Segurança | O Xray barra o PR, o build e a promoção quando acha falha grave com correção, pacote malicioso ou licença proibida; SBOM CycloneDX de cada imagem; Release Bundle assinado | 4 e 5 |
 | Operação contínua | Uma CVE nova gera a próxima imagem sozinha; consultas e o MCP Server da JFrog respondem o que roda onde | 7 e 8 |
 
-O caminho completo:
+## Implantação no Kubernetes
 
-```text
-PyPI, Docker Hub, Debian ─► remotes e virtuais do Artifactory ─► GitHub Actions (login por OIDC)
-   ─► DEV ─► QA ─► PROD ─► cluster, pelo digest
-O Xray vigia remotes, repositórios, builds e Release Bundles; uma violação em PROD dispara o rebuild.
-```
+O app chega a um cluster Kubernetes, mas o cluster é **temporário**: um kind criado dentro do próprio job do GitHub Actions e apagado quando o job termina. Você não precisa de cluster, `kubectl` nem `kind` na sua máquina.
+
+Dois workflows implantam:
+
+| Workflow | Quando roda | O que faz |
+| --- | --- | --- |
+| `pyapp-promote` ([promote.yml](.github/workflows/promote.yml)) | Depois de cada lançamento e de cada rebuild, para QA; e manual, para QA ou PROD | Passa pelo portão do Xray, promove e implanta a imagem promovida |
+| `pyapp-deploy` ([deploy.yml](.github/workflows/deploy.yml)) | Manual | Implanta uma imagem que já está no estágio; serve para voltar à versão anterior |
+
+Os dois chamam o [ci/deploy.sh](ci/deploy.sh), que:
+
+1. Lê o digest da imagem no repositório do estágio (`pyapp-docker-qa-local` ou `pyapp-docker-prod-local`). O deploy nunca usa a tag.
+2. Cria o namespace `pyapp-qa` ou `pyapp-prod` e o segredo de pull, a partir do token OIDC do job, num arquivo temporário.
+3. Instala o chart publicado em `pyapp-helm-local` com `helm upgrade --install --wait`, passando só o repositório e o digest.
+4. Testa o app pelo Service: `/health` responde e `/version` mostra a tag esperada.
+5. Confere se o Deployment roda exatamente `<repositório>@<digest>`.
+
+Se qualquer passo falhar, o job falha. Como conferir o resultado: [docs/demo.md, bloco 6](docs/demo.md#como-saber-se-o-deploy-deu-certo).
+
+**O que essa escolha não mostra:**
+
+- O app no ar depois do job. A prova do deploy é o log da execução, não um endereço aberto no navegador.
+- Um `helm rollback` sobre a versão em execução. A volta de versão cria outro cluster e instala a versão anterior do zero. Ela prova que a imagem antiga continua no estágio e pode ser implantada pelo digest.
+- O estado de produção no cluster. "1.4.2-1 em PROD" quer dizer que a imagem está em `pyapp-docker-prod-local`; nenhum cluster guarda o que roda entre uma execução e outra.
+- A confirmação, pela JFrog, do que roda no cluster. Isso é o JFrog Runtime, bloqueado no trial.
+
+Para ter o app visível ao vivo, troque o kind do job por um cluster persistente, por exemplo um runner self-hosted com kind ou k3d. O `ci/deploy.sh` não muda: mudam o `runs-on` e o passo do kind em `promote.yml` e `deploy.yml`. A [especificação](docs/especificacao.md) compara as três opções de destino.
 
 ## Como preparar o seu ambiente
 

@@ -216,6 +216,70 @@ Arquivos para abrir:
 
 Telas: Builds (histórico de promoção) e GitHub Actions.
 
+### Como saber se o deploy deu certo
+
+O cluster é um kind criado dentro do job e apagado no fim dele (veja "Implantação no Kubernetes" no [README](../README.md#implantação-no-kubernetes)). Por isso não há `kubectl` para rodar depois: confira pelo log da execução e pelo Artifactory. Todos os comandos abaixo são só leitura.
+
+1. **Veja a situação da execução.** Cada passo aparece com ✓ (passou), X (falhou) ou como pulado:
+
+   ```bash
+   gh run list --workflow promote.yml --limit 3     # na volta de versão: --workflow deploy.yml
+   gh run view <id da execução>
+   ```
+
+   Se a execução ficar em "Waiting", o ambiente `prod` do GitHub está esperando a sua aprovação.
+
+2. **Procure as linhas do deploy no log:**
+
+   ```bash
+   gh run view <id da execução> --log | grep -E 'Promoted to|Deploying|Deployed to|"status"|"image"'
+   ```
+
+   Num deploy bem-sucedido da `1.5.0-1` em PROD, aparecem, nesta ordem:
+
+   ```text
+   Promoted to prod: pyapp:1.5.0-1
+   Deploying <JF_HOST>/pyapp-docker-prod-local/pyapp@sha256:<digest> (1.5.0-1)
+   {"status":"ok"}
+   {"app":"1.5.0","image":"1.5.0-1"}
+   Deployed to prod: <JF_HOST>/pyapp-docker-prod-local/pyapp@sha256:<digest> (1.5.0-1, chart <versão>)
+   ```
+
+   No `pyapp-deploy` não há a linha `Promoted to`, porque ele não promove. A última linha só aparece se todas as checagens passaram: health, versão da imagem e Deployment rodando exatamente `<repositório>@<digest>`. Logo antes dela, o `helm history` mostra uma única revisão, porque o cluster é novo a cada execução.
+
+3. **Confira a imagem no Artifactory:**
+
+   ```bash
+   jf rt search "pyapp-docker-prod-local/pyapp/1.5.0-1/manifest.json"
+   ```
+
+   O `sha256` do `manifest.json` é o digest da imagem e deve ser igual ao da linha `Deploying`. Na tela Builds, o histórico de promoção do build mostra o status `PROD`.
+
+Resultado esperado em cada cena:
+
+| Cena | Execução | Como reconhecer |
+| --- | --- | --- |
+| Promoção barrada da `1.4.3-1` | **Falha, e esse é o resultado certo** | O passo "Xray gate and promotion" falha no `jf build-scan`, que aponta a violação; os passos de deploy ficam pulados; `jf rt search "pyapp-docker-prod-local/pyapp/1.4.3-1/manifest.json"` devolve `[]` |
+| Promoção aprovada da `1.5.0-1` | Passa | As cinco linhas acima e a imagem em `pyapp-docker-prod-local` |
+| Volta de versão para `1.4.2-1` | Passa | `{"app":"1.4.2","image":"1.4.2-1"}` e `Deployed to prod: ... (1.4.2-1, chart <versão>)` |
+
+Se falhar fora do esperado, procure a mensagem no log:
+
+```bash
+gh run view <id da execução> --log-failed
+```
+
+| Mensagem ou sintoma | Causa provável | O que fazer |
+| --- | --- | --- |
+| `jf build-scan` reprova o build | O Xray achou violação numa política do watch | Esperado na `1.4.3-1`. Em outra versão, veja a violação na tela Watch Violations |
+| `error: expected one image in pyapp-docker-<estágio>-local for <build>/<número>` | Número de build errado, ou o build não tem imagem | Confira o número com o `gh run list` do bloco 3 |
+| `error: digest not found for <repositório>:<tag>` | A tag não está no estágio, por exemplo um deploy em PROD de imagem que só está em QA | `jf rt search "pyapp-docker-<estágio>-local/pyapp/<tag>/manifest.json"`; promova antes de implantar |
+| `error: missing environment variable: CHART_VERSION` | A variável `PYAPP_CHART_VERSION` não existe no fork | Crie-a (preparação, seção 5) |
+| Erro no `helm upgrade` ao baixar o chart | Chart não publicado em `pyapp-helm-local`, ou `PYAPP_CHART_VERSION` diferente da versão publicada | Publique o chart ou corrija a variável (preparação, seção 5) |
+| `helm upgrade` falha depois de 5 minutos (`--wait`) | O pod não ficou pronto: imagem não baixada (segredo de pull ou permissão de leitura da identidade OIDC) ou app parando ao iniciar | Confira o mapeamento OIDC de deploy em `platform/terraform/oidc.tf` e as claims do token (preparação, seção 4). O cluster some com o job; para ver os pods, inclua no workflow, de forma temporária, um passo com `if: failure()` que rode `kubectl -n pyapp-<ambiente> describe pods` e `kubectl -n pyapp-<ambiente> logs deploy/pyapp` |
+| `error: unexpected version: ...` | O app respondeu outra tag em `/version` | A imagem no estágio não é a esperada; confira as propriedades do `manifest.json` |
+| `error: deployment runs ..., expected ...` | O Deployment não usa o digest lido | O chart foi alterado; confira `deploy/helm/pyapp/templates/_helpers.tpl` |
+
 ## Bloco 7. Rebuild automático (15 min)
 
 Slides: uma CVE nova gera a próxima imagem, sem tocar no código; `1.4.2-1` e `1.4.2-2` lado a lado.

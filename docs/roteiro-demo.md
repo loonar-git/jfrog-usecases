@@ -1,6 +1,6 @@
 # Roteiro da demonstração: pyapp na Plataforma JFrog
 
-> **RASCUNHO para revisão humana.** Material para cliente: revise conteúdo, nomes de produto e planos antes de usar. Os planos citados no bloco 9 seguem o mapa de ofertas de dezembro de 2026 e precisam de confirmação da JFrog.
+> **RASCUNHO para revisão.** Material para cliente: revise conteúdo, nomes de produto e planos antes de usar. Os planos citados no bloco 9 seguem o mapa de ofertas de dezembro de 2026 e precisam de confirmação da JFrog.
 
 Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do commit à nova versão da imagem gerada por uma correção de segurança. Os pipelines rodam ao vivo; os passos lentos têm uma execução gravada de reserva.
 
