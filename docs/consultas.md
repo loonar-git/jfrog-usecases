@@ -1,0 +1,90 @@
+# Consultas de rastreio
+
+Consultas sobre as propriedades da regra de versões (`app.version`, `image.rev`, `base.digest`, `lock.sha256`, `vcs.commit` e `rebuild.reason`), gravadas no `manifest.json` de cada imagem por `ci/publish-image.sh`.
+
+Situação: **nenhuma consulta foi testada no trial ainda.** Marque cada uma como testada, com a data, depois de rodar.
+
+## Como rodar
+
+AQL pela JFrog CLI, que usa a autenticação do `jf login`:
+
+```bash
+jf rt curl -XPOST /api/search/aql -H "Content-Type: text/plain" -d @consulta.aql
+```
+
+A AQL também roda com `jf rt search --spec`, num arquivo spec com o campo `aql`.
+
+## AQL
+
+### Imagens em PROD com uma base antiga (anexo F)
+
+```text
+items.find({
+  "repo": "pyapp-docker-prod-local",
+  "name": "manifest.json",
+  "@base.digest": "sha256:<digest-antigo>"
+}).include("repo", "path", "name", "property")
+```
+
+### Todas as imagens de uma versão do app, em qualquer estágio
+
+```text
+items.find({
+  "repo": {"$match": "pyapp-docker-*-local"},
+  "name": "manifest.json",
+  "@app.version": "1.4.2"
+}).include("repo", "path", "property")
+```
+
+### Imagens geradas por rebuild
+
+```text
+items.find({
+  "repo": {"$match": "pyapp-docker-*-local"},
+  "name": "manifest.json",
+  "@rebuild.reason": "dependencias"
+}).include("repo", "path", "created", "property")
+```
+
+### Imagens que usam um lock específico
+
+```text
+items.find({
+  "name": "manifest.json",
+  "@lock.sha256": "<sha256 do requirements.lock>"
+}).include("repo", "path", "property")
+```
+
+### Imagens de um commit
+
+```text
+items.find({
+  "name": "manifest.json",
+  "@vcs.commit": "<sha do commit>"
+}).include("repo", "path", "property")
+```
+
+### Artefatos de um build
+
+```text
+items.find({
+  "artifact.module.build.name": "pyapp",
+  "artifact.module.build.number": "<número>"
+}).include("repo", "path", "name", "sha256")
+```
+
+## Quem usa uma versão de biblioteca
+
+O Xray responde isso melhor que a AQL, porque olha dentro das camadas da imagem:
+
+- **Impact Search:** pesquise o componente, por exemplo `pypi://urllib3:<versão>`, e veja as imagens afetadas.
+- **Threat Hub:** mostra as imagens atingidas por uma CVE nova.
+
+## OneModel GraphQL
+
+A estrutura exata do schema precisa ser conferida no playground GraphQL do trial antes de qualquer consulta entrar no roteiro. Registre aqui as consultas testadas, com a data.
+
+| Pergunta | Consulta | Testada em |
+| --- | --- | --- |
+| Quais imagens em PROD usam a base `<digest>`? | a escrever no playground | |
+| Quais imagens contêm `urllib3` `<versão>`? | a escrever no playground | |

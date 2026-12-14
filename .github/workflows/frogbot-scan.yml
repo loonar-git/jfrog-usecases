@@ -1,0 +1,25 @@
+name: pyapp-frogbot-scan
+on:
+  schedule:
+    - cron: "41 9 * * *"                     # daily, 06:41 in Sao Paulo (09:41 UTC)
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan-repository:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                        # branch with the fixed lock
+      pull-requests: write                   # fix PR
+      security-events: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jfrog/frogbot@b521695f6cce0ffb639163db14cc498db9274b95 # v3.8.3
+        with:
+          oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
+        env:
+          JF_URL: ${{ vars.JF_URL }}
+          JF_PROJECT_KEY: pyapp
+          JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JF_GIT_BASE_BRANCH: main

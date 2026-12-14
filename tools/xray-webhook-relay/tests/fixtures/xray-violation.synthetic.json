@@ -1,0 +1,52 @@
+{
+  "_comment": "SYNTHETIC payload built from the documented Xray webhook format. Replace with a real payload captured with RELAY_MODE=log and anonymized.",
+  "created": "2026-12-13T12:00:00.000Z",
+  "top_severity": "High",
+  "watch_name": "pyapp-prod",
+  "policy_name": "pyapp-security-prod",
+  "issues": [
+    {
+      "severity": "High",
+      "type": "security",
+      "provider": "JFrog",
+      "summary": "urllib3 vulnerability",
+      "cve": "CVE-2099-00001",
+      "impacted_artifacts": [
+        {
+          "name": "pyapp",
+          "display_name": "pyapp:1.4.2-1",
+          "path": "default/pyapp-docker-prod-local/pyapp/1.4.2-1/",
+          "pkg_type": "Docker",
+          "infected_files": [
+            {"name": "urllib3", "display_name": "urllib3:2.0.0", "pkg_type": "Pypi"}
+          ]
+        }
+      ]
+    },
+    {
+      "severity": "Critical",
+      "type": "security",
+      "provider": "JFrog",
+      "summary": "openssl vulnerability",
+      "cve": "CVE-2099-00002",
+      "impacted_artifacts": [
+        {
+          "name": "pyapp",
+          "display_name": "pyapp:1.4.2-1",
+          "path": "default/pyapp-docker-prod-local/pyapp/1.4.2-1/",
+          "pkg_type": "Docker",
+          "infected_files": [
+            {"name": "libssl3", "display_name": "debian:bookworm:libssl3:3.0.0", "pkg_type": "Debian"}
+          ]
+        },
+        {
+          "name": "other",
+          "display_name": "other:1.0.0",
+          "path": "default/other-docker-prod-local/other/1.0.0/",
+          "pkg_type": "Docker",
+          "infected_files": []
+        }
+      ]
+    }
+  ]
+}

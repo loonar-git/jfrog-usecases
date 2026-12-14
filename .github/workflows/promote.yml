@@ -1,0 +1,84 @@
+name: pyapp-promote
+on:
+  workflow_call:                             # called by the release for QA
+    inputs:
+      build_name:
+        type: string
+        required: true
+      build_number:
+        type: string
+        required: true
+      alvo:
+        type: string
+        required: true
+  workflow_dispatch:                         # manual QA, PROD and rollback
+    inputs:
+      build_name:
+        description: pyapp or pyapp-image-rebuild
+        required: true
+        default: pyapp
+        type: choice
+        options: [pyapp, pyapp-image-rebuild]
+      build_number:
+        description: Build number (ignored when rollback_tag is set)
+        required: false
+        default: ""
+      alvo:
+        required: true
+        type: choice
+        options: [qa, prod]
+      rollback_tag:
+        description: "Rollback: image tag X.Y.Z-N already in the target stage; skips the promotion"
+        required: false
+        default: ""
+permissions:
+  contents: read
+env:
+  JF_URL: ${{ vars.JF_URL }}
+  JF_HOST: ${{ vars.JF_HOST }}
+  JFROG_CLI_BUILD_PROJECT: pyapp
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.alvo }}          # prod asks for Release Manager approval
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: pyapp-promote-${{ inputs.alvo }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: jf
+        uses: jfrog/setup-jfrog-cli@6675b0cafba62cbd35fa7ea400b8add57b450719 # v5.3.7
+        with:
+          oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
+          disable-auto-build-publish: "true"
+      - name: Xray gate and promotion
+        id: promote
+        if: inputs.rollback_tag == ''
+        env:
+          B: ${{ inputs.build_name }}
+          N: ${{ inputs.build_number }}
+          ALVO: ${{ inputs.alvo }}
+        run: ./ci/promote.sh "$B" "$N" "$ALVO"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.JF_HOST }}
+          username: ${{ steps.jf.outputs.oidc-user }}
+          password: ${{ steps.jf.outputs.oidc-token }}
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: pyapp-${{ inputs.alvo }}
+      - name: Deploy by digest and environment tests
+        env:
+          JF_USER: ${{ steps.jf.outputs.oidc-user }}
+          JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
+          ALVO: ${{ inputs.alvo }}
+          TAG: ${{ inputs.rollback_tag || steps.promote.outputs.image_tag }}
+        run: ./ci/deploy-kind.sh "$ALVO" "$TAG"

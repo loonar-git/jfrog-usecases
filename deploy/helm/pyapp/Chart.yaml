@@ -1,0 +1,7 @@
+apiVersion: v2
+name: pyapp
+description: pyapp, deployed by image digest
+type: application
+# Overwritten on publication with the app version (ci/publish-chart.sh)
+version: 1.4.2
+appVersion: "1.4.2"

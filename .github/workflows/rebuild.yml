@@ -1,0 +1,114 @@
+name: pyapp-image-rebuild                    # becomes the build name in Artifactory
+on:
+  schedule:
+    - cron: "17 9 * * 1"                     # Monday, 06:17 in Sao Paulo (09:17 UTC)
+  workflow_dispatch:
+    inputs:
+      upgrade_package:
+        description: Python package to upgrade; empty upgrades everything within the ranges
+        required: false
+  repository_dispatch:
+    types: [xray-violation]                  # sent by tools/xray-webhook-relay
+  push:
+    branches: [main]
+    paths: [requirements.lock]               # merge of a Frogbot fix PR
+permissions:
+  contents: read
+concurrency:
+  group: pyapp-rebuild
+  cancel-in-progress: false
+env:
+  JF_URL: ${{ vars.JF_URL }}
+  JF_HOST: ${{ vars.JF_HOST }}
+  JFROG_CLI_BUILD_PROJECT: pyapp
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.v.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        run: echo "list=$(jq -c '[.[] | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))]' config/supported-versions.json)" >> "$GITHUB_OUTPUT"
+  rebuild:
+    needs: versions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                        # branch with the new lock
+      pull-requests: write                   # PR with the new lock
+      id-token: write
+      actions: write                         # triggers pyapp-promote for QA
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        app_version: ${{ fromJSON(needs.versions.outputs.list) }}
+    env:
+      APP: ${{ matrix.app_version }}
+      JFROG_CLI_BUILD_NUMBER: ${{ github.run_number }}-${{ matrix.app_version }}   # one build per version
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0                     # main: current scripts and Dockerfile
+      - name: Code and locks of the version
+        run: |
+          git checkout "v$APP" -- pyproject.toml requirements.lock requirements-dev.lock src tests
+          echo "VCS_REF=$(git rev-parse "v$APP^{commit}")" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - id: jf
+        uses: jfrog/setup-jfrog-cli@6675b0cafba62cbd35fa7ea400b8add57b450719 # v5.3.7
+        with:
+          oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
+          disable-auto-build-publish: "true"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.JF_HOST }}
+          username: ${{ steps.jf.outputs.oidc-user }}
+          password: ${{ steps.jf.outputs.oidc-token }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Tools from the version lock
+        run: |
+          jf pip-config --repo-resolve=pyapp-pypi
+          jf pip install --require-hashes -r requirements-dev.lock
+      - id: rebuild
+        name: Rebuild
+        env:
+          JF_USER: ${{ steps.jf.outputs.oidc-user }}
+          JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
+          UPGRADE_PACKAGE: ${{ inputs.upgrade_package || github.event.client_payload.package }}
+        run: ./ci/rebuild.sh "$APP"
+      - name: Build info, scan and Release Bundle
+        if: steps.rebuild.outputs.published == 'true'
+        run: ./ci/finalize-build.sh
+      - name: Promotion to QA
+        if: steps.rebuild.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh workflow run pyapp-promote --ref "${{ github.event.repository.default_branch }}"
+          -f build_name=pyapp-image-rebuild -f "build_number=$JFROG_CLI_BUILD_NUMBER" -f alvo=qa
+      - name: PR with the new lock (main on the same app version)
+        if: steps.rebuild.outputs.published == 'true' && steps.rebuild.outputs.lock_changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_REV: ${{ env.IMAGE_REV }}
+        run: |
+          MAIN_VERSION=$(git show "origin/${{ github.event.repository.default_branch }}:pyproject.toml" \
+            | python -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["project"]["version"])')
+          if [ "$MAIN_VERSION" != "$APP" ]; then echo "main is on $MAIN_VERSION: no lock PR"; exit 0; fi
+          BR="rebuild/lock-${APP}-${IMAGE_REV}"
+          cp requirements.lock requirements-dev.lock "$RUNNER_TEMP/"
+          git checkout -B "$BR" "origin/${{ github.event.repository.default_branch }}"
+          cp "$RUNNER_TEMP/requirements.lock" "$RUNNER_TEMP/requirements-dev.lock" .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add requirements.lock requirements-dev.lock
+          git commit -m "chore(deps): locks of image ${APP}-${IMAGE_REV}"
+          git push origin "$BR"
+          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BR" \
+            --title "chore(deps): locks of image ${APP}-${IMAGE_REV}" \
+            --body "Locks regenerated by pyapp-image-rebuild run ${{ github.run_id }} for image ${APP}-${IMAGE_REV}."

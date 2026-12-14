@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and adjust.
+github_repository  = "owner/jfrog-usecases"
+oidc_provider_name = "github-pyapp"
+xray_block         = true
+prod_watch_active  = true
+relay_url          = "" # https://<tunnel host>/xray, when the relay is up
+# relay_secret: export TF_VAR_relay_secret=... in the shell, never in a file

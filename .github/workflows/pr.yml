@@ -1,0 +1,98 @@
+name: pyapp-pr
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  JF_URL: ${{ vars.JF_URL }}
+  JF_HOST: ${{ vars.JF_HOST }}
+  JFROG_CLI_BUILD_PROJECT: pyapp
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write                        # OIDC with JFrog
+      security-events: write                 # SARIF of jf audit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0                     # gitleaks scans the PR commits
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - id: jf
+        uses: jfrog/setup-jfrog-cli@6675b0cafba62cbd35fa7ea400b8add57b450719 # v5.3.7
+        with:
+          oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
+          disable-auto-build-publish: "true"
+      - name: Dependencies through pyapp-pypi
+        run: |
+          jf pip-config --repo-resolve=pyapp-pypi
+          jf pip install --require-hashes -r requirements-dev.lock
+      - name: Lint and tests
+        run: |
+          mkdir -p reports
+          ruff check . && ruff format --check .
+          python -m build --wheel --no-isolation
+          pip install --no-deps dist/*.whl
+          pytest --junitxml=reports/junit.xml
+          (cd tools/xray-webhook-relay && python -m pytest -q --no-cov -p no:cacheprovider tests)
+      - name: Locks in sync with pyproject.toml
+        env:
+          JF_USER: ${{ steps.jf.outputs.oidc-user }}
+          JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
+        run: ./ci/check-lock.sh
+      - name: Bandit, gitleaks and Hadolint
+        run: |
+          ./ci/install-scanners.sh "$RUNNER_TEMP/bin"
+          status=0
+          bandit -r src -f json -o reports/bandit.json || status=1
+          "$RUNNER_TEMP/bin/gitleaks" git --redact --report-format json --report-path reports/gitleaks.json \
+            --log-opts "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" || status=1
+          "$RUNNER_TEMP/bin/hadolint" --format json Dockerfile tools/xray-webhook-relay/Dockerfile > reports/hadolint.json || status=1
+          exit "$status"
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Helm chart
+        run: |
+          D=sha256:0000000000000000000000000000000000000000000000000000000000000000
+          helm lint --strict deploy/helm/pyapp --set image.repository=example.invalid/pyapp --set image.digest=$D
+          helm template pyapp deploy/helm/pyapp --set image.repository=example.invalid/pyapp --set image.digest=$D > /dev/null
+      - name: SCA by Xray (jf audit)
+        run: |
+          jf audit --project=pyapp
+          jf audit --project=pyapp --format=sarif > reports/jf-audit.sarif || true
+      - if: always() && hashFiles('reports/jf-audit.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/jf-audit.sarif
+          category: jf-audit
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-reports
+          path: reports/
+          retention-days: 14
+
+  frogbot:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write                   # Frogbot comments on the PR
+      security-events: write
+    steps:
+      - uses: jfrog/frogbot@b521695f6cce0ffb639163db14cc498db9274b95 # v3.8.3
+        with:
+          oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
+        env:
+          JF_URL: ${{ vars.JF_URL }}
+          JF_PROJECT_KEY: pyapp
+          JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}

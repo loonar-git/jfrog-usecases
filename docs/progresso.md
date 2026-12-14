@@ -1,0 +1,177 @@
+# Progresso
+
+Registro por fase: o que foi feito, decisões, pendências e resultados de testes no trial. Horários no fuso de São Paulo.
+
+## Fase 0: base do repositório
+
+Situação: concluída em 13/12/2026.
+
+### Feito
+
+- Estrutura de pastas da seção "Estrutura alvo" do `CLAUDE.md`, com `.gitkeep` nas pastas ainda vazias.
+- `.gitignore` com `.env`, `CLAUDE.local.md`, `*.tfstate*`, `.terraform/`, `*.pem`, `*.key` e `.base_digest`, mais `*.tfvars`, `.claude/settings.local.json`, artefatos de build e caches do Python.
+- `config/env.example` com `JF_URL`, `JF_HOST`, `JF_OIDC_PROVIDER`, `GH_REPO`, `JFROG_CLI_BUILD_PROJECT=pyapp`, `JFROG_URL` e `JFROG_ACCESS_TOKEN` (vazios).
+- `config/supported-versions.json` com `["1.4.2"]`.
+- `.pre-commit-config.yaml` com ruff (check e format), shellcheck, hadolint, actionlint e gitleaks, mais hooks básicos (conflito, arquivo grande, chave privada, fim de linha, espaços, JSON e YAML).
+- `.claude/settings.json`:
+  - `permissions.ask` para `terraform apply/destroy/import/state`, comandos da JFrog CLI que publicam, movem, apagam, promovem ou alteram (`jf rt u`, `bp`, `bpr`, `sp`, `del`, `curl`, `jf evd`, `jf rbc` e outros), `curl` com corpo ou método, `git push`, `git tag`, `gh` que altera algo, `docker push/login`, `helm push/install/upgrade`, `kubectl` que altera e CLIs de nuvem (`aws`, `gcloud`, `az`).
+  - `permissions.deny` para leitura de `.env`, chaves (`*.pem`, `*.key`, `*.p12`, `*.pfx`), estado e variáveis do Terraform, `CLAUDE.local.md`, `~/.jfrog`, `~/.docker/config.json`, credenciais do Terraform e `~/.ssh`.
+- `README.md` com ferramentas, instalação das que faltam, primeiros passos e estrutura.
+- `scripts/install-prerequisites.sh` (pedido fora do plano): instala no Ubuntu ou Debian, nativo ou WSL, as ferramentas que faltam. Usa só instaladores oficiais e pula o que já existe. `--check` só lista o que falta, `--no-hooks` pula o `pre-commit install`. O Docker fica de fora e o script só orienta a instalação.
+
+### Decisões
+
+- Hooks do pre-commit fixados por SHA do commit, com a tag em comentário, como já se exige das GitHub Actions. Versões conferidas nos repositórios oficiais em 13/12/2026: pre-commit-hooks v6.0.0, ruff-pre-commit v0.17.7, shellcheck-py v0.11.0.1, hadolint-py v2.16.1, actionlint v1.7.12 e gitleaks v8.30.1.
+- Hadolint pelo `AleksaC/hadolint-py`, que baixa o binário via pip. Assim o hook roda sem Docker e sem hadolint instalado. actionlint e gitleaks usam o hook `golang`; o pre-commit instala o Go sozinho.
+- `check-yaml` ignora `deploy/helm/*/templates/`, porque templates Helm não são YAML válido antes do render.
+- As regras `ask` listam comandos que mudam algo; comandos de leitura (`jf ... --help`, `terraform plan`, `gh api` de consulta) seguem sem pergunta. As regras do Claude Code casam por prefixo, então um comando novo que altere algo e não esteja na lista precisa ser acrescentado.
+- Nomes curtos da JFrog CLI na lista `ask` vêm da documentação; o `jf` não está instalado, então ainda não conferi com `jf <comando> --help`. Conferir na fase 2.
+
+### Verificações
+
+| Verificação | Resultado |
+| --- | --- |
+| `pre-commit run --all-files` (via `uvx pre-commit`, com todos os arquivos em stage) | Todos os hooks passaram; ruff, shellcheck, hadolint e actionlint sem arquivos para checar |
+| gitleaks | Sem segredo |
+| JSON de `.claude/settings.json` e `config/supported-versions.json` | Válidos (`jq`) |
+| `shellcheck scripts/install-prerequisites.sh` | Sem aviso |
+| `scripts/install-prerequisites.sh --check` | Aponta como faltantes pre-commit, JFrog CLI e Helm, o que bate com a conferência manual; sai com código 1. O modo de instalação não foi executado |
+| Testes no trial | Nenhum nesta fase |
+
+### Pendências
+
+- Rodar `scripts/install-prerequisites.sh` para instalar JFrog CLI, Helm e pre-commit e registrar os hooks.
+- Criar o `.env` a partir de `config/env.example`.
+- Verificar o e-mail da conta do trial antes da fase 2.
+- Primeiro commit: o repositório ainda não tem commits. Nada foi commitado nem enviado.
+
+## Fases 1 a 7: código escrito, sem execução no trial
+
+Situação em 13/12/2026: código das fases 1 a 7 escrito de uma vez, a pedido, e verificado só localmente. **Nada rodou contra o trial, o GitHub ou a nuvem.** Nenhum commit, push, tag, `terraform apply` ou disparo de workflow foi feito.
+
+Decisões do usuário nesta rodada:
+
+- Fazer as fases 1 a 7 em sequência, sem parar entre elas.
+- Destino do deploy (fase 5): kind dentro do job.
+- Hospedagem do relay (fase 6): contêiner na máquina da demo, exposto por túnel temporário.
+
+### Bloqueio que afeta todas as fases
+
+A JFrog CLI não está instalada e o download para teste local foi recusado. Por isso **nenhuma flag do `jf` foi conferida com `jf <comando> --help`**, como pede o `CLAUDE.md`. Mitigação: os scripts chamam `jf_require_flags` (em `ci/lib.sh`) antes dos comandos críticos e param com erro claro se a flag não existir na versão instalada. Comandos sem essa guarda: `jf pip-config`, `jf pip install`, `jf audit`, `jf docker scan|push|buildx build`, `jf rt upload|download|search|set-props`, `jf rt build-collect-env|build-add-git|build-publish`, `jf build-scan` e `jf evd`. Conferir todos depois de instalar o `jf`.
+
+### Fase 1: app Python
+
+Feito:
+
+- `pyproject.toml` (hatchling, versão 1.4.2, faixas de `fastapi`, `uvicorn` e `requests`; extra `dev`), `src/pyapp` com `/health`, `/version` e cliente HTTP opcional (`PYAPP_UPSTREAM_URL`), console script `pyapp` na porta 8080.
+- Testes das rotas, das variáveis de ambiente e do cliente com rede simulada.
+- `requirements.lock` (18 pacotes) e `requirements-dev.lock` (44), com hashes.
+- `ci/lib.sh` e `ci/check-lock.sh`.
+
+Decisões:
+
+- Flags dos locks centralizadas em `ci/lib.sh` (`compile_runtime_lock` e `compile_dev_lock`). Acrescentei `--allow-unsafe` e `--strip-extras`: sem `--allow-unsafe`, o pip-tools deixa `pip` e `setuptools` sem versão e o `pip install --require-hashes` do lock de dev falha num ambiente novo. Atualizei os comandos no `CLAUDE.md`.
+- Testes rodam contra o pacote instalado (`pip install --no-deps --no-build-isolation .`), não em modo editável: o hatchling pede o pacote `editables`, que não está no lock.
+- `ci/check-lock.sh` resolve pelo `pyapp-pypi` quando há `JF_HOST`, `JF_USER` e `JF_TOKEN`. Sem eles, só roda com `ALLOW_PUBLIC_INDEX=1` (pypi.org), para uso local antes do trial. Os locks atuais foram gerados pelo pypi.org; os hashes são os mesmos que o remote do Artifactory serve.
+
+Verificações: ruff sem erro; pytest com 11 testes e cobertura de 100%; Bandit sem achado; `check-lock.sh` passou e falhou como esperado nos dois testes negativos (versões divergentes entre os locks e `pyproject.toml` alterado).
+
+### Fase 2: plataforma como código
+
+Feito:
+
+- `platform/terraform`: projeto `pyapp`, ambientes, 17 repositórios, indexação do Xray (repositórios, builds e Release Bundles), políticas de segurança (gate e PROD), pacote malicioso, licença (lista de exemplo) e risco operacional, watches `pyapp-builds`, `pyapp-prod` e `pyapp-release-bundles`, webhook do relay, integração OIDC, papéis e mapeamentos. Variáveis `xray_block` e `prod_watch_active`.
+- `platform/check-trial.sh`: passos 1 a 4 da §6, resultado em `reports/` e limpeza com confirmação.
+- `docs/preparacao.md`.
+
+Decisões:
+
+- Providers conferidos pelo schema real (`terraform providers schema`): artifactory 12.11.14, project 1.9.9, xray 3.1.13 e platform 2.2.11. Uso `project_project` (o `project` está obsoleto) e papéis de projeto em vez de `platform_permission`.
+- Menor privilégio por ambiente do projeto: além de DEV e PROD, os ambientes `QA`, `DEPS` (remotes e virtuais) e `CACHE` (só o cache do BuildKit, único com `DELETE_OVERWRITE`). Cinco papéis (`ci-deps`, `ci-read`, `ci-publish`, `ci-cache` e `ci-promote`) e três identidades OIDC: leitura (PR e Frogbot), publicação (lançamento e rebuild) e promoção.
+- Mapeamentos OIDC casam `repository` e `job_workflow_ref` com curinga `@*`. `job_workflow_ref` aponta para o `promote.yml` também quando o lançamento o chama.
+- A política de PROD só dispara o webhook e nunca bloqueia; a de builds bloqueia conforme `xray_block`. Pacote malicioso e licença sempre bloqueiam.
+- O webhook do Xray aceita cabeçalhos, mas não corpo personalizado. O relay continua necessário; o segredo vai no cabeçalho `X-Relay-Secret`.
+- Build `pyapp-check` indexado, mas fora da watch, para o `check-trial.sh`.
+
+Verificações: `terraform fmt -check` e `terraform validate` passaram. Sem `plan` nem `apply`.
+
+A conferir no `plan` e no trial: nome real dos ambientes customizados (`pyapp-QA`); aceitação do curinga nas claims; se os papéis cobrem build info, Release Bundle e varreduras; estágios e ciclo de vida.
+
+### Fase 3: imagem
+
+Feito: `Dockerfile` (anexo A, com `PYTHONDONTWRITEBYTECODE`), `.dockerignore` em lista de permissão, `ci/build-image.sh` e `ci/publish-image.sh`.
+
+Decisões: `--platform linux/amd64` explícito; digest da base validado por expressão regular; `publish-image.sh` gera o SBOM CycloneDX só se `jf docker scan --help` listar o formato e o publica no Generic.
+
+Verificações: Hadolint e shellcheck sem aviso. O build da imagem não rodou: precisa do Artifactory.
+
+### Fase 4: CI de PR e lançamento
+
+Feito: `pr.yml` (ruff, pytest, testes do relay, `check-lock.sh`, Bandit, gitleaks, Hadolint, `helm lint`, `jf audit` com SARIF e Frogbot), `release.yml`, `frogbot-scan.yml`, `ci/finalize-build.sh`, `ci/publish-chart.sh` e `ci/install-scanners.sh`.
+
+Decisões:
+
+- Actions fixadas por SHA, conferidas em 13/12/2026: checkout v7.0.1, setup-python v7.1.0, setup-jfrog-cli v5.3.7, login-action v4.8.0, setup-buildx-action v4.4.1, upload-artifact v7.0.2, frogbot v3.8.3, setup-helm v5.1.0, kind-action v1.15.2 e codeql-action v4.39.6.
+- `disable-auto-build-publish: "true"` no setup-jfrog-cli: quem publica o build info é o `finalize-build.sh`.
+- gitleaks 8.30.1 e Hadolint 2.16.1 baixados com SHA-256 fixo no script.
+- `finalize-build.sh` para com erro se achar variável de credencial no ambiente.
+- Frogbot com OIDC (`oidc-provider-name`) e `JF_PROJECT_KEY=pyapp`. A configuração do pip no Frogbot v3 ficou como passo manual.
+- `ci/evidence.sh` não foi criado: depende do resultado do `check-trial.sh`.
+
+Verificações: actionlint sem aviso.
+
+### Fase 5: promoção e deploy
+
+Feito: `ci/promote.sh` (anexo G, com validação de entradas e descoberta da tag promovida), `ci/deploy-kind.sh`, `promote.yml` e o chart `deploy/helm/pyapp`.
+
+Decisões:
+
+- Deploy em kind dentro do job, pela escolha do usuário. O job promove, cria o cluster, implanta pelo digest e testa `/health`, `/version` e a imagem em execução.
+- Rollback: entrada `rollback_tag` no `promote.yml`, que pula a promoção e implanta o digest de uma tag que já está no estágio.
+- Secret de pull criado de arquivo temporário, sem token na linha de comando.
+- O chart só aceita `image.digest` no formato `sha256:<64 hex>` e não tem campo de tag.
+
+Verificações: `helm lint --strict` passou (Helm 4.3.3 em contêiner); o template falha sem digest e com digest inválido, como esperado.
+
+### Fase 6: rebuild automático
+
+Feito: `ci/rebuild.sh` (anexo D), `rebuild.yml` (anexo E, com o passo do PR do lock), `tools/xray-webhook-relay` (servidor, parser, testes, Dockerfile e `run-demo.sh` com Cloudflare quick tunnel).
+
+Decisões:
+
+- Relay só com a biblioteca padrão do Python: sem dependência de terceiros nem lock próprio.
+- Responde 202 antes de processar; valida o segredo com `hmac.compare_digest`; limita o corpo a 1 MB e a 5 disparos por payload; valida nome de pacote e CVE.
+- Pacote Debian vira rebuild completo (`package` vazio); só pacote PyPI vai para `--upgrade-package`.
+- PR do lock aberto pelo `GITHUB_TOKEN`. Atenção: PR aberto por esse token não dispara o `pr.yml`; rode os checks à mão ou troque por um GitHub App.
+
+**Pendência obrigatória:** o `CLAUDE.md` pede capturar um payload real do Xray antes de escrever o parser. Como o trial ainda não tem a watch, o parser segue o formato documentado e a fixture é sintética, marcada como tal. Antes da demo: capturar com `run-demo.sh log`, anonimizar, trocar a fixture e ajustar o parser.
+
+Verificações: 9 testes do relay passaram; Bandit sem achado; imagem do relay construída e testada localmente (health 200, segredo errado 401, payload 202 e gravado em modo de registro).
+
+### Fase 7: dados e roteiro da demo
+
+Feito: `docs/preparacao.md` (passos manuais, dados da demo da §10, checklist da §11 e registro), `docs/consultas.md` (AQL das propriedades; GraphQL a escrever no playground) e `docs/roteiro-demo.md`, marcado como rascunho para revisão humana.
+
+A `1.4.2-1` vulnerável não foi gerada: depende do trial e de comandos com confirmação (seção 8 de `docs/preparacao.md`).
+
+### Verificações gerais
+
+| Verificação | Resultado |
+| --- | --- |
+| `pre-commit run --all-files` | Todos os hooks passaram (ruff, shellcheck, hadolint, actionlint, gitleaks e básicos) |
+| `ruff check` e `ruff format --check` | Sem erro |
+| `pytest` (app) | 11 testes, cobertura de 100% |
+| `pytest` (relay) | 9 testes |
+| `bandit -r src tools/xray-webhook-relay/relay` | Sem achado |
+| `terraform fmt -check` e `validate` | Passaram |
+| `helm lint --strict` | Passou |
+| Testes no trial | Nenhum |
+
+### Pendências, na ordem
+
+1. Instalar a JFrog CLI e conferir com `--help` cada comando listado no bloqueio acima.
+2. Seguir `docs/preparacao.md`: e-mail do trial, `terraform plan` e `apply`, passos manuais, claims do OIDC, variáveis e ambientes do GitHub.
+3. Rodar `platform/check-trial.sh` e decidir o plano B da evidência.
+4. Primeiro commit e push; testar `pr.yml`, depois a tag `v1.4.2` (lançamento, promoção para QA e deploy em kind).
+5. Capturar o payload real do Xray e ajustar o parser do relay.
+6. Gerar os dados da demo e revisar o roteiro.

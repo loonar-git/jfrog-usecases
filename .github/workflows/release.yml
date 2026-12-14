@@ -1,0 +1,88 @@
+name: pyapp                                  # becomes the build name in Artifactory
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: pyapp-release-${{ github.ref_name }}
+  cancel-in-progress: false
+env:
+  JF_URL: ${{ vars.JF_URL }}
+  JF_HOST: ${{ vars.JF_HOST }}
+  JFROG_CLI_BUILD_PROJECT: pyapp
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write                        # OIDC with JFrog
+    outputs:
+      build_number: ${{ steps.final.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - id: jf
+        uses: jfrog/setup-jfrog-cli@6675b0cafba62cbd35fa7ea400b8add57b450719 # v5.3.7
+        with:
+          oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
+          disable-auto-build-publish: "true"   # ci/finalize-build.sh publishes
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.JF_HOST }}
+          username: ${{ steps.jf.outputs.oidc-user }}
+          password: ${{ steps.jf.outputs.oidc-token }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Versions
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          P=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          [ "$V" = "$P" ] || { echo "Tag v$V and pyproject.toml ($P) differ" >&2; exit 1; }
+          { echo "APP_VERSION=$V"; echo "IMAGE_REV=1"; } >> "$GITHUB_ENV"
+      - name: Dependencies, tests and wheel
+        run: |
+          jf pip-config --repo-resolve=pyapp-pypi --repo-deploy=pyapp-pypi-dev-local
+          jf pip install --require-hashes -r requirements-dev.lock
+          mkdir -p reports
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m build --wheel --no-isolation
+          pip install --no-deps dist/*.whl
+          pytest --junitxml=reports/junit.xml
+          bandit -r src -f json -o reports/bandit.json
+          D="pyapp-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
+          jf rt upload "dist/*.whl" "pyapp-pypi-dev-local/pyapp/${APP_VERSION}/"
+          jf rt upload requirements.lock "$D/"
+          jf rt upload "reports/*" "$D/reports/"
+      - name: Image
+        env:
+          JF_USER: ${{ steps.jf.outputs.oidc-user }}
+          JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
+          BASE_DIGEST: ${{ vars.PYAPP_BASE_DIGEST }}   # empty: current digest of the base
+        run: |
+          IMG="$JF_HOST/pyapp-docker-dev-local/pyapp:${APP_VERSION}-${IMAGE_REV}"
+          ./ci/build-image.sh "$IMG"
+          ./ci/publish-image.sh "$IMG"
+      - name: Helm chart
+        env:
+          JF_USER: ${{ steps.jf.outputs.oidc-user }}
+          JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
+        run: ./ci/publish-chart.sh
+      - id: final
+        name: Build info, scan and Release Bundle
+        run: ./ci/finalize-build.sh
+  promote-qa:
+    needs: release
+    uses: ./.github/workflows/promote.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      build_name: pyapp
+      build_number: ${{ needs.release.outputs.build_number }}
+      alvo: qa

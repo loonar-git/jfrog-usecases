@@ -1,0 +1,43 @@
+# Secrets and local configuration (never versioned)
+.env
+.env.*
+CLAUDE.local.md
+.claude/settings.local.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Terraform: state may hold sensitive data; the provider lock file is versioned
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# Build artifacts and image build state
+.base_digest
+dist/
+build/
+*.egg-info/
+*.whl
+*.tgz
+reports/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Tooling and editors
+.boostgraph/
+.idea/
+.vscode/
+.DS_Store

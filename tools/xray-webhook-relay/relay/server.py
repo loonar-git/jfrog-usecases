@@ -1,0 +1,135 @@
+"""HTTP server: POST /xray. Stateless; logs only data without credentials.
+
+Environment:
+  RELAY_SECRET   shared secret expected in the X-Relay-Secret header (required)
+  RELAY_MODE     "dispatch" (default) or "log" (saves the payload to RELAY_CAPTURE_DIR,
+                 without dispatch)
+  GH_REPO        owner/name of the GitHub repository (dispatch mode)
+  GH_TOKEN       fine-grained token, Contents: write on GH_REPO only (dispatch mode)
+  RELAY_PORT     listening port (default 8080)
+"""
+
+import hmac
+import json
+import logging
+import os
+import sys
+import threading
+import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from relay.parser import extract_events
+
+MAX_BODY = 1_000_000
+GITHUB_API = "https://api.github.com"
+log = logging.getLogger("relay")
+
+
+class Config:
+    def __init__(self, env: dict[str, str]):
+        self.secret = env.get("RELAY_SECRET", "")
+        self.mode = env.get("RELAY_MODE", "dispatch")
+        self.repo = env.get("GH_REPO", "")
+        self.token = env.get("GH_TOKEN", "")
+        self.capture_dir = Path(env.get("RELAY_CAPTURE_DIR", "captures"))
+        self.port = int(env.get("RELAY_PORT", "8080"))
+
+    def validate(self) -> None:
+        if len(self.secret) < 24:
+            raise SystemExit("RELAY_SECRET must have at least 24 characters")
+        if self.mode not in ("dispatch", "log"):
+            raise SystemExit("RELAY_MODE must be dispatch or log")
+        if self.mode == "dispatch" and (not self.repo or not self.token):
+            raise SystemExit("GH_REPO and GH_TOKEN are required in dispatch mode")
+
+
+def dispatch(config: Config, payload: dict[str, str], opener=urllib.request.urlopen) -> int:
+    body = json.dumps({"event_type": "xray-violation", "client_payload": payload}).encode()
+    request = urllib.request.Request(  # noqa: S310 - fixed https URL
+        f"{GITHUB_API}/repos/{config.repo}/dispatches",
+        data=body,
+        method="POST",
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {config.token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+        },
+    )
+    with opener(request, timeout=10) as response:  # nosec B310
+        return response.status
+
+
+def process(config: Config, raw: bytes, opener=urllib.request.urlopen) -> None:
+    """Runs after the 202 answer: capture or dispatch."""
+    if config.mode == "log":
+        config.capture_dir.mkdir(parents=True, exist_ok=True)
+        target = config.capture_dir / f"xray-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}.json"
+        target.write_bytes(raw)
+        log.info("captured payload: %s (%d bytes)", target, len(raw))
+        return
+    try:
+        events = extract_events(json.loads(raw))
+    except (ValueError, TypeError):
+        log.warning("invalid JSON payload ignored")
+        return
+    if not events:
+        log.info("no pyapp event in the payload")
+    for event in events:
+        try:
+            status = dispatch(config, event.client_payload(), opener)
+            log.info("dispatched %s -> HTTP %s", event.client_payload(), status)
+        except Exception as exc:  # noqa: BLE001 - log and continue, never echo the token
+            log.error("dispatch failed for %s: %s", event.client_payload(), type(exc).__name__)
+
+
+def make_handler(config: Config, opener=urllib.request.urlopen):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "xray-relay"
+
+        def log_message(self, fmt, *args):  # access log without headers
+            log.info("%s %s", self.address_string(), fmt % args)
+
+        def _reply(self, status: int) -> None:
+            self.send_response(status)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_GET(self):  # noqa: N802
+            self._reply(200 if self.path == "/health" else 404)
+
+        def do_POST(self):  # noqa: N802
+            if self.path != "/xray":
+                return self._reply(404)
+            given = self.headers.get("X-Relay-Secret", "")
+            if not hmac.compare_digest(given.encode(), config.secret.encode()):
+                return self._reply(401)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                return self._reply(400)
+            if length <= 0 or length > MAX_BODY:
+                return self._reply(413 if length > MAX_BODY else 400)
+            raw = self.rfile.read(length)
+            self._reply(202)
+            threading.Thread(target=process, args=(config, raw, opener), daemon=True).start()
+
+    return Handler
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    config = Config(dict(os.environ))
+    config.validate()
+    server = ThreadingHTTPServer(("0.0.0.0", config.port), make_handler(config))  # nosec B104  # noqa: S104
+    log.info("relay listening on :%d, mode=%s", config.port, config.mode)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

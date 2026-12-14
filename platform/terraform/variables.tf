@@ -1,0 +1,52 @@
+variable "project_key" {
+  description = "JFrog project key; every repository key starts with it."
+  type        = string
+  default     = "pyapp"
+}
+
+variable "github_repository" {
+  description = "GitHub repository in owner/name form, used by the OIDC identity mappings."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))
+    error_message = "Use the owner/name form."
+  }
+}
+
+variable "oidc_provider_name" {
+  description = "Name of the OIDC integration that GitHub Actions uses (repository variable JF_OIDC_PROVIDER)."
+  type        = string
+  default     = "github-pyapp"
+}
+
+variable "xray_block" {
+  description = "Turns on the blocking actions (Fail Build and Fail Pull Request) of the security policies. false only while preparing the demo data (spec section 10)."
+  type        = bool
+  default     = true
+}
+
+variable "prod_watch_active" {
+  description = "Activates the pyapp-prod watch, whose violations trigger the rebuild webhook."
+  type        = bool
+  default     = true
+}
+
+variable "relay_url" {
+  description = "Public HTTPS URL of tools/xray-webhook-relay. Empty: the Xray webhook is not created."
+  type        = string
+  default     = ""
+}
+
+variable "relay_secret" {
+  description = "Shared secret sent by Xray in the X-Relay-Secret header. Pass it with TF_VAR_relay_secret, never in a versioned file."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "banned_licenses" {
+  description = "EXAMPLE list of forbidden licenses for the demo. The customer's legal team defines the real list."
+  type        = list(string)
+  default     = ["AGPL-1.0", "AGPL-3.0", "SSPL-1.0", "BUSL-1.1"]
+}
