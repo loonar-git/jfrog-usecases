@@ -175,3 +175,25 @@ A `1.4.2-1` vulnerável não foi gerada: depende do trial e de comandos com conf
 4. Primeiro commit e push; testar `pr.yml`, depois a tag `v1.4.2` (lançamento, promoção para QA e deploy em kind).
 5. Capturar o payload real do Xray e ajustar o parser do relay.
 6. Gerar os dados da demo e revisar o roteiro.
+
+## Atualização para a spec-final
+
+Situação em 14/12/2026: o código das fases 0 a 7 foi escrito com a versão anterior da especificação. Esta rodada alinha o código à especificação marcada com a tag `spec-final`, uma fase por vez, no branch `atualiza-codigo`. Plano e tabela de comparação aprovados pelo usuário.
+
+Decisões do usuário nesta rodada:
+
+- Deploy continua em kind dentro do job; `ci/deploy.sh` genérico substitui `ci/deploy-kind.sh`.
+- Chart publicado à mão na preparação, com a versão do `Chart.yaml`; essa versão vai para a variável `PYAPP_CHART_VERSION`.
+
+Fato novo: a JFrog CLI 2.137.0 está instalada. Cada fase confere com `jf <comando> --help` as flags que usa.
+
+### Fase 0: `.gitignore`
+
+Feito: `.gitignore` cobre `sbom.cdx.json`, `pacotes-*.txt` e `mudancas.txt`, gerados pelo CI.
+
+Verificações:
+
+| Verificação | Resultado |
+| --- | --- |
+| `git check-ignore` dos três nomes | Ignorados |
+| `pre-commit run --all-files` | Todos os hooks passaram (inclusive gitleaks) |

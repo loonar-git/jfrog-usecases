@@ -18,6 +18,9 @@ crash.log
 
 # Build artifacts and image build state
 .base_digest
+sbom.cdx.json
+pacotes-*.txt
+mudancas.txt
 dist/
 build/
 *.egg-info/
