@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ci/build-image.sh <image:tag> — builds the image and loads it into the local Docker
 # Needs JF_HOST, JF_USER, JF_TOKEN, APP_VERSION and IMAGE_REV, plus dist/*.whl and requirements.lock.
-# Optional: BASE_DIGEST (default: current digest of the base) and VCS_REF (default: HEAD).
+# Optional: BASE_DIGEST (default: current digest of the base), VCS_REF (default: HEAD) and
+# CACHE_EXPORT (default 1; the PR uses 0 because it only reads the cache).
 # Locally: docker buildx create --use (the registry cache needs the docker-container driver).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,6 +10,7 @@ cd "$(dirname "$0")/.."
 source ci/lib.sh
 [ $# -eq 1 ] || die "usage: $0 <image:tag>"
 require_env JF_HOST JF_USER JF_TOKEN APP_VERSION IMAGE_REV
+[[ "${CACHE_EXPORT:-1}" =~ ^[01]$ ]] || die "CACHE_EXPORT must be 0 or 1: ${CACHE_EXPORT}"
 IMG="$1"; REG="$JF_HOST"
 compgen -G "dist/*.whl" > /dev/null || die "no wheel in dist/"
 
@@ -28,6 +30,13 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
   printf 'machine %s\nlogin %s\npassword %s\n' "$REG" "$JF_USER" "$JF_TOKEN" > "$tmp/apt.conf"
 )
 
+# BuildKit cache in Artifactory: always read; written only with CACHE_EXPORT=1
+CACHE_REF="$REG/pyapp-docker-cache-local/pyapp:buildcache"
+cache_to=()
+if [ "${CACHE_EXPORT:-1}" = 1 ]; then
+  cache_to=(--cache-to "type=registry,ref=$CACHE_REF,mode=max,image-manifest=true,oci-mediatypes=true")
+fi
+
 # --provenance=false: the image is pushed as a plain manifest (manifest.json) that gets the properties
 jf docker buildx build --load --provenance=false --platform linux/amd64 -t "$IMG" \
   --build-arg REGISTRY="$REG" --build-arg BASE_DIGEST="$BASE_DIGEST" \
@@ -35,6 +44,6 @@ jf docker buildx build --load --provenance=false --platform linux/amd64 -t "$IMG
   --build-arg VCS_REF="${VCS_REF:-$(git rev-parse HEAD)}" \
   --secret id=pipconf,src="$tmp/pip.conf" \
   --secret id=aptauth,src="$tmp/apt.conf" \
-  --cache-from "type=registry,ref=$REG/pyapp-docker-cache-local/pyapp:buildcache" \
-  --cache-to "type=registry,ref=$REG/pyapp-docker-cache-local/pyapp:buildcache,mode=max,image-manifest=true,oci-mediatypes=true" \
+  --cache-from "type=registry,ref=$CACHE_REF" \
+  ${cache_to[@]+"${cache_to[@]}"} \
   .

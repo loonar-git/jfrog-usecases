@@ -224,3 +224,26 @@ Verificações:
 | `terraform validate` | Passou |
 | `pre-commit run --all-files` | Todos os hooks passaram |
 | Testes no trial | Nenhum: sem `plan` nem `apply` |
+
+### Fase 3: imagem
+
+Feito:
+
+- `ci/build-image.sh`: aceita `CACHE_EXPORT` (padrão `1`; só `0` ou `1`). O cache do BuildKit é sempre lido; o `--cache-to` só entra com `CACHE_EXPORT=1`. O PR vai usar `0`.
+- `ci/publish-image.sh`: o SBOM CycloneDX passou a ser obrigatório. Sai em `sbom.cdx.json` (ignorado pelo Git) e sobe para `pyapp-generic-dev-local/pyapp/<versão>/<N>/sbom.cdx.json`, com as propriedades `app.version` e `image.rev`. Se a CLI não tiver o formato, o script para com erro, em vez de pular o SBOM.
+
+Decisões:
+
+- Flags conferidas na JFrog CLI 2.137.0: `jf docker scan` tem `--project`, `--format` (com `cyclonedx`), `--fail` e `--sbom`; `jf rt upload` tem `--target-props`; `jf rt search` tem `--build`. As guardas `jf_require_flags` passaram contra a CLI instalada.
+- O SBOM usa `--sbom` para listar todos os componentes, não só os vulneráveis. Sai sem `--project`: a ajuda diz que o CycloneDX só leva vulnerabilidades, não violações, e o portão já rodou no `jf docker scan --project=pyapp` anterior.
+- O script confere que o arquivo é CycloneDX (`bomFormat`) antes de publicar.
+- Correção fora do plano: o hook do shellcheck falhava no commit (SC1091) quando só um script de `ci/` estava em stage, porque não seguia o `ci/lib.sh`. Com `--all-files` passava. O hook ganhou `--external-sources` no `.pre-commit-config.yaml`.
+
+Verificações:
+
+| Verificação | Resultado |
+| --- | --- |
+| `shellcheck -x` dos dois scripts | Sem aviso |
+| `jf_require_flags` contra a CLI 2.137.0 | Passou |
+| `pre-commit run --all-files` | Todos os hooks passaram |
+| Build e publicação da imagem | Não rodou: precisa do trial |

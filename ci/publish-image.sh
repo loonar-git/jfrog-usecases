@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ci/publish-image.sh <image:tag> — scans with the policies, pushes, sets properties and stores the SBOM
+# ci/publish-image.sh <image:tag> — scans with the policies, pushes, sets properties and publishes
+# the CycloneDX SBOM to pyapp-generic-dev-local/pyapp/<app version>/<N>/sbom.cdx.json
 # Needs APP_VERSION, IMAGE_REV and .base_digest; REBUILD_REASON and VCS_REF are optional.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,16 +14,17 @@ IMG="$1"; TAG="${IMG##*:}"
 REPO_PATH="${IMG#*/}"; REPO="${REPO_PATH%%/*}"
 GEN="pyapp-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
 
+jf_require_flags "docker scan" --project --format --sbom
+jf docker scan --help 2>&1 | grep -qi cyclonedx || die "jf docker scan has no cyclonedx format"
+
 # Gate: stops here if a policy blocks (Fail Build)
 jf docker scan "$IMG" --project=pyapp
 
-# SBOM CycloneDX of the image, if this JFrog CLI version offers the format
-mkdir -p reports
-if jf docker scan --help 2>&1 | grep -qi cyclonedx; then
-  jf docker scan "$IMG" --project=pyapp --fail=false --format=cyclonedx > "reports/sbom-${TAG}.cdx.json"
-else
-  echo "warning: jf docker scan has no cyclonedx format; SBOM skipped (export it from Xray)" >&2
-fi
+# CycloneDX SBOM of the image (all components), published next to the lock of the same revision.
+# --project is left out: cyclonedx carries vulnerabilities only, and the gate already ran above.
+rm -f sbom.cdx.json
+jf docker scan "$IMG" --format=cyclonedx --sbom > sbom.cdx.json
+jq -e '.bomFormat == "CycloneDX"' sbom.cdx.json > /dev/null || die "sbom.cdx.json is not a CycloneDX document"
 
 jf docker push "$IMG"
 
@@ -33,6 +35,4 @@ props+=";lock.sha256=$(sha256sum requirements.lock | cut -d' ' -f1)"
 props+=";vcs.commit=${VCS_REF:-$(git rev-parse HEAD)};rebuild.reason=${REBUILD_REASON:-lancamento}"
 jf rt set-props "$M" "$props"
 
-if [ -s "reports/sbom-${TAG}.cdx.json" ]; then
-  jf rt upload "reports/sbom-${TAG}.cdx.json" "$GEN/" --target-props="app.version=${APP_VERSION};image.rev=${IMAGE_REV}"
-fi
+jf rt upload sbom.cdx.json "$GEN/" --target-props="app.version=${APP_VERSION};image.rev=${IMAGE_REV}"
