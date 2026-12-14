@@ -118,18 +118,32 @@ O endereço do túnel muda a cada execução. Reaplique o Terraform com o novo `
 
 ## 8. Dados da demo (spec §10)
 
-O bloco 7 precisa de uma `1.4.2-1` em PROD com base antiga e biblioteca vulnerável. Os portões barrariam essa versão; por isso o bloqueio é desligado e religado de forma explícita.
+O roteiro precisa de quatro cenas prontas antes da demo:
 
-1. **Biblioteca:** rode `jf audit --project=pyapp` com versões antigas do urllib3 (ou de outra dependência) e escolha uma com CVE High ou maior e versão de correção dentro das faixas do `pyproject.toml`.
-2. **Base antiga:** escolha o digest de uma tag de patch antiga, por exemplo `python:3.13.<patch>-slim`, puxada por `pyapp-docker`: `docker buildx imagetools inspect <JF_HOST>/pyapp-docker/python:3.13.<patch>-slim`.
-3. **Portões em modo aviso e rebuild parado** (cada comando pede confirmação):
+| Cena | Bloco | Como fica pronta |
+| --- | --- | --- |
+| Build ao vivo | 3 | Commit da 1.5.0 em `main`, sem a tag |
+| PR barrado e imagem do PR reprovada | 4 | PR aberto com a biblioteca vulnerável |
+| Promoção barrada | 6 | `1.4.3-1` em QA, com violação |
+| Rebuild automático | 7 | `1.4.2-1` em PROD, com base antiga e biblioteca vulnerável |
+
+Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso o bloqueio é desligado e religado de forma explícita e registrada. **Cada comando que muda o trial, o GitHub ou o Git remoto (`terraform apply`, `gh`, `git push`, tag, workflow) pede confirmação de quem executa.** Registre na seção 10 cada passo, os valores escolhidos e a data.
+
+1. **Biblioteca:** rode `jf audit --project=pyapp` com versões antigas do urllib3 (ou de outra dependência do app) e escolha uma com CVE High ou maior e versão de correção dentro das faixas do `pyproject.toml`.
+2. **Base antiga:** escolha o digest de uma tag de patch antiga da mesma linha, como `python:3.13.<patch antigo>-slim`, puxada por `pyapp-docker`:
+
+   ```bash
+   docker buildx imagetools inspect <JF_HOST>/pyapp-docker/python:3.13.<patch>-slim
+   ```
+
+3. **Portões em modo aviso e rebuild parado** (com confirmação). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
 
    ```bash
    terraform -chdir=platform/terraform apply -var xray_block=false -var prod_watch_active=false
    gh workflow disable pyapp-image-rebuild
    ```
 
-4. **Versão 1.4.2-1:** gere os locks com a versão vulnerável e publique:
+4. **1.4.2-1 em PROD** (com confirmação a cada comando externo). Gere os dois locks com a versão vulnerável, faça o commit, preencha `PYAPP_BASE_DIGEST` com o digest antigo e crie a tag `v1.4.2`:
 
    ```bash
    source ci/lib.sh
@@ -137,25 +151,51 @@ O bloco 7 precisa de uma `1.4.2-1` em PROD com base antiga e biblioteca vulnerá
    PIP_INDEX_URL=$(pypi_index_url); export PIP_INDEX_URL
    compile_runtime_lock requirements.lock --upgrade-package '<biblioteca>==<versão vulnerável>'
    compile_dev_lock requirements-dev.lock --upgrade-package '<biblioteca>==<versão vulnerável>'
+   unset PIP_INDEX_URL
+   git commit -am "demo: locks da 1.4.2 com <biblioteca> <versão vulnerável>"
+   git push origin main
    gh variable set PYAPP_BASE_DIGEST --body "sha256:<digest antigo>"
-   git tag v1.4.2 && git push origin v1.4.2       # dispara o pyapp; promove para QA
+   git tag v1.4.2 && git push origin v1.4.2       # pyapp gera 1.4.2-1 e promove para QA
    ```
 
-   Depois, promova para PROD pelo `pyapp-promote` (alvo `prod`, com aprovação).
-5. **Volta ao normal:** `gh variable set PYAPP_BASE_DIGEST --body ""` e `terraform ... apply -var xray_block=true`. A watch de PROD e o rebuild continuam desligados.
-6. **Na demo:** `gh workflow enable pyapp-image-rebuild`, ligue a watch (`-var prod_watch_active=true`) e aplique-a ao conteúdo existente (confira no trial a opção "Apply on existing content" ou a API equivalente). A violação dispara webhook, relay e rebuild, que gera `1.4.2-2`.
+   Depois, promova para PROD pelo `pyapp-promote` (alvo `prod`, com aprovação do Release Manager no ambiente `prod`).
+5. **1.4.3-1 em QA** (com confirmação). Mude só a versão para 1.4.3 no `pyproject.toml`, com os mesmos locks vulneráveis, e crie a tag `v1.4.3`. O lançamento a deixa em QA. **Não promova:** ela é a promoção barrada do bloco 6.
+
+   ```bash
+   git commit -am "demo: versão 1.4.3 com os locks vulneráveis"
+   git push origin main
+   git tag v1.4.3 && git push origin v1.4.3
+   ```
+
+6. **Volta ao normal** (com confirmação). A watch de PROD e o rebuild continuam desligados:
+
+   ```bash
+   gh variable set PYAPP_BASE_DIGEST --body ""
+   terraform -chdir=platform/terraform apply -var xray_block=true -var prod_watch_active=false
+   ```
+
+7. **1.5.0 pronta para o bloco 3** (com confirmação). Num branch a partir de `main`: faça uma mudança visível no app, mude a versão para 1.5.0, refaça os locks com `--upgrade` (sem a versão vulnerável) e inclua `"1.5.0"` em `config/supported-versions.json`, mantendo `"1.4.2"`. Abra um PR: o job `candidate-image` do `pyapp-pr` confirma que a imagem passa no Xray. Faça o merge **sem criar a tag**; a tag `v1.5.0` sai ao vivo no bloco 3.
+8. **PR vulnerável** (com confirmação). Num branch a partir de `main`, troque a biblioteca pela versão vulnerável nos dois locks (`--upgrade-package '<biblioteca>==<versão vulnerável>'`) e abra o PR. Com o bloqueio ligado, o Frogbot reprova o PR e o job `candidate-image` falha. Deixe o PR aberto, sem merge; na demo, rode os jobs de novo para mostrar ao vivo.
+9. **Na demo, bloco 7:** `gh workflow enable pyapp-image-rebuild` e `terraform -chdir=platform/terraform apply -var prod_watch_active=true`, com confirmação. Aplique a watch `pyapp-prod` ao conteúdo existente (confira no trial a opção "Apply on existing content" ou a API equivalente). A violação dispara o webhook, o relay e o rebuild, que gera `1.4.2-2`; a 1.5.0, em dia, não ganha imagem nova. Reserva: disparo manual do `pyapp-image-rebuild`.
+
+Conferência rápida das cenas antes da demo:
+
+- `1.4.2-1` em `pyapp-docker-prod-local` e `1.4.3-1` em `pyapp-docker-qa-local` (aba Packages).
+- `main` com versão 1.5.0 no `pyproject.toml` e sem a tag `v1.5.0` (`git ls-remote --tags origin`).
+- PR vulnerável aberto, com o comentário do Frogbot e o job `candidate-image` reprovado.
+- `xray_block=true`, `prod_watch_active=false` e `pyapp-image-rebuild` desligado.
 
 ## 9. Checklist (spec §11)
 
 - [ ] E-mail da conta do trial verificado.
-- [ ] Data da demo confirmada diante do fim do trial (24/12/2026).
-- [ ] Terraform aplicado e passos da seção 3 feitos.
+- [ ] Data da demo confirmada diante do fim do trial (24/12/2026); se passar disso, pedir extensão à JFrog ou recriar o ambiente com o Terraform.
+- [ ] Terraform aplicado e passos da seção 3 feitos; Cleanup Policies ligadas.
 - [ ] Claims do token OIDC conferidas.
 - [ ] `platform/check-trial.sh` executado e resultado registrado.
-- [ ] Variáveis e ambientes do GitHub criados; revisores do `prod` confirmados.
-- [ ] Relay testado com payload real; parser ajustado.
-- [ ] Deploy em kind testado pelo `pyapp-promote` em QA.
-- [ ] Dados da demo gerados (seção 8).
+- [ ] Variáveis e ambientes do GitHub criados, inclusive `PYAPP_CHART_VERSION`; revisores do `prod` confirmados.
+- [ ] Relay hospedado e webhook testado com payload real; parser ajustado.
+- [ ] Chart publicado em `pyapp-helm-local`; deploy testado pelo `pyapp-promote` em QA e volta de versão testada com o `pyapp-deploy` em QA.
+- [ ] Quatro cenas da seção 8 prontas: 1.4.2-1 em PROD, 1.4.3-1 em QA, commit da 1.5.0 em `main` sem tag e PR vulnerável aberto.
 - [ ] MCP Server configurado no Claude Code e pergunta do bloco 8 testada.
 - [ ] Caches dos remotes aquecidos na véspera e execução completa gravada como reserva.
 

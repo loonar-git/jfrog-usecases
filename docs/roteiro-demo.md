@@ -6,6 +6,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 
 ## Antes de começar
 
+- Quatro cenas prontas (`docs/preparacao.md`, seção 8): `1.4.2-1` em PROD, `1.4.3-1` em QA, commit da 1.5.0 em `main` sem tag e PR vulnerável aberto.
 - Caches dos remotes aquecidos na véspera.
 - Relay do webhook no ar e `relay_url` atualizado no Terraform.
 - Abas abertas: Projects, Builds, Packages, Scans List, Watches & Policies, Release Lifecycle, GitHub Actions.
@@ -34,17 +35,18 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 
 **Mensagem:** cada artefato tem origem rastreável.
 
-- Criar a tag `v1.4.2` (ou mostrar a execução gravada).
-- Acompanhar o workflow: dependências pelo Artifactory, testes, wheel, imagem com cache no Artifactory, varredura antes do push.
-- No Artifactory: build info com commit, dependências e checksums; propriedades da imagem (`app.version`, `base.digest`, `lock.sha256`).
+- Criar a tag `v1.5.0` sobre o commit que já está em `main` (ou mostrar a execução gravada).
+- Acompanhar o workflow: dependências pelo Artifactory, testes, wheel, imagem com cache no Artifactory, varredura antes do push. Wheel, lock e relatórios só sobem depois que a imagem passa no Xray.
+- No Artifactory: build info com commit, dependências e checksums; propriedades da imagem (`app.version`, `base.digest`, `lock.sha256`); SBOM CycloneDX ao lado do lock, em `pyapp-generic-dev-local/pyapp/1.5.0/1/`.
+- O lançamento promove a `1.5.0-1` para QA e implanta pelo digest.
 - Telas: Builds, Packages, Artifacts.
 
 ## Bloco 4. Segurança (20 min)
 
 **Mensagem:** o mesmo critério de segurança vale do pull request à produção.
 
-- Pull request com biblioteca vulnerável: o Frogbot comenta e reprova.
-- Build reprovado pelo Xray antes de publicar a imagem.
+- Pull request aberto com biblioteca vulnerável: o Frogbot comenta e reprova; o job de imagem candidata constrói a imagem do PR, sem publicar, e o Xray a reprova. Rodar os jobs de novo ao vivo.
+- O mesmo portão no lançamento: a varredura roda antes do push, e nada é publicado se a política barrar.
 - Pacote malicioso detectado na imagem de exemplo do trial.
 - Exportação do SBOM da imagem em CycloneDX ou SPDX.
 - SAST, segredos e lint do Dockerfile com ferramentas abertas (Bandit, gitleaks, Hadolint), com relatórios guardados junto do build.
@@ -62,10 +64,10 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 
 **Mensagem:** a produção recebe exatamente o que foi aprovado.
 
-- Promoção barrada pelo Xray.
-- Promoção liberada com aprovação do Release Manager no GitHub.
+- Promoção da `1.4.3-1` para PROD barrada pelo Xray.
+- Promoção da `1.5.0-1` para PROD liberada com aprovação do Release Manager no GitHub.
 - Deploy por digest num cluster Kubernetes efêmero (kind) e teste de saúde e versão.
-- Rollback: novo deploy do digest anterior, que continua em PROD.
+- Volta de versão: o workflow `pyapp-deploy` implanta a tag anterior, que continua em PROD, pelo digest. Nada é reconstruído nem promovido de novo.
 - Telas: Builds (histórico de promoção), GitHub Actions.
 
 ## Bloco 7. Rebuild automático (15 min)
@@ -74,7 +76,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 
 - Ligar a watch de PROD: o Xray encontra a CVE na `1.4.2-1`.
 - O webhook dispara o rebuild, que gera `1.4.2-2` só se algum pacote mudou.
-- Comparar pacotes e SBOM das duas imagens; mostrar menos vulnerabilidades na `1.4.2-2`.
+- Comparar pacotes (`mudancas.txt`, publicado ao lado do lock) e SBOM das duas imagens; mostrar menos vulnerabilidades na `1.4.2-2`.
 - A nova versão passa pelos mesmos portões e é promovida para QA.
 - Telas: Watch Violations, Threat Hub, Builds.
 
@@ -84,7 +86,8 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 
 - Consulta de rastreio: quais imagens em PROD usam uma base antiga.
 - Pergunta ao MCP Server da JFrog pelo Claude Code: "quais imagens usam esta versão do urllib3?"
-- Telas: OneModel GraphQL, Integrations.
+- Retenção: Cleanup Policies só em DEV e no cache do build; QA e PROD guardam as versões de volta.
+- Telas: OneModel GraphQL, Integrations, Cleanup Policies.
 
 ## Bloco 9. Evolução e perguntas (5 min)
 

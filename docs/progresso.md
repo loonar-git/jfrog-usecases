@@ -315,3 +315,36 @@ Verificações:
 | `pytest` do relay | 9 testes passaram |
 | `pre-commit run --all-files` | Todos os hooks passaram |
 | Rebuild no trial | Não rodou |
+
+### Fase 7: documentos da demo
+
+Feito:
+
+- `docs/preparacao.md`, seção 8: tabela das quatro cenas da §10 e os nove passos para prepará-las (1.4.2-1 em PROD, 1.4.3-1 em QA, commit da 1.5.0 em `main` sem tag, com o PR validado pelo job `candidate-image`, e PR vulnerável aberto). Cada passo que muda algo fora da pasta está marcado "com confirmação". Ganhou uma conferência rápida das cenas antes da demo.
+- `docs/preparacao.md`, seção 9: checklist da §11 nova, com `PYAPP_CHART_VERSION`, chart publicado, Cleanup Policies ligadas, volta de versão testada com o `pyapp-deploy` em QA e as quatro cenas.
+- `docs/roteiro-demo.md`: bloco 3 com a tag `v1.5.0` ao vivo e o SBOM; bloco 4 com a imagem do PR reprovada; bloco 6 com a `1.4.3-1` barrada, a `1.5.0-1` aprovada e a volta de versão pelo `pyapp-deploy`; bloco 7 com o `mudancas.txt`; bloco 8 com as Cleanup Policies. Continua marcado como **rascunho para revisão humana**.
+- `docs/consultas.md`: conferido, sem referência a nome que mudou.
+
+Decisões:
+
+- Passo 4: os locks vulneráveis entram por commit em `main` antes da tag `v1.4.2`, porque o lançamento e o rebuild leem os locks da tag. A especificação não diz onde fica esse commit.
+- Passo 3 explica por que o rebuild fica desligado: o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`, o que acontece nos passos 4, 7 e 8.
+- Passo 7 mantém `"1.4.2"` em `config/supported-versions.json` ao incluir `"1.5.0"`, para o rebuild do bloco 7 achar a 1.4.2.
+
+Verificações:
+
+| Verificação | Resultado |
+| --- | --- |
+| `pre-commit run --all-files` | Todos os hooks passaram |
+| Verificação geral do branch: ruff, `pytest` (11 testes, cobertura de 100%), Bandit, `terraform fmt -check` e `validate`, `helm lint --strict` | Tudo passou |
+| Cenas no trial | Não preparadas: exigem `terraform apply`, tags, push e workflows, com confirmação |
+
+### Pendências, na ordem (atualizadas)
+
+1. Revisar o branch `atualiza-codigo` e decidir o merge em `main`.
+2. Conferir com `--help` os comandos da JFrog CLI ainda sem guarda: `jf pip-config`, `jf pip install`, `jf audit`, `jf docker push`, `jf rt set-props`, `jf rt build-collect-env`, `jf rt build-add-git`, `jf rt build-publish`, `jf build-scan` e `jf evd`.
+3. Seguir `docs/preparacao.md`: e-mail do trial, `terraform plan` e `apply` (conferindo os pontos das Cleanup Policies), passos manuais, chart publicado, claims do OIDC, variáveis e ambientes do GitHub.
+4. Rodar `platform/check-trial.sh` e decidir o plano B da evidência.
+5. Primeiro push; testar `pr.yml` (inclusive `candidate-image`), lançamento, promoção, deploy e volta de versão.
+6. Capturar o payload real do Xray e ajustar o parser do relay.
+7. Preparar as quatro cenas e revisar o roteiro.
