@@ -48,3 +48,4 @@ htmlcov/
 .vscode/
 .DS_Store
 pyapp-rb.pub.asc
+.boost/
