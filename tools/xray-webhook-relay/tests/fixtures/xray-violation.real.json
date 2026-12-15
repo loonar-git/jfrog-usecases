@@ -1,0 +1,121 @@
+{
+  "_comment": "REAL payload captured on 15/12/2026 with RELAY_MODE=log (temporary watch on pyapp-docker-qa-local), reduced to 3 of 21 issues and anonymized: ids and hashes replaced, long texts removed.",
+  "schema_version": "1.1",
+  "alert_id": "000000000000000000000000",
+  "created": "2026-12-15T08:04:53.864942637Z",
+  "top_severity": "Critical",
+  "watch_name": "pyapp-relay-test-2",
+  "policy_name": "pyapp-security-prod",
+  "policy_rule": "high-with-fix",
+  "issues": [
+    {
+      "vulnerability_id": "XRAY-1078443",
+      "severity": "High",
+      "type": "security",
+      "provider": "JFrog",
+      "created": "2026-09-14T22:19:18.259Z",
+      "summary": "In CPython 3.13 and earlier, the tarfile module's data and tar extraction filter",
+      "impacted_artifacts": [
+        {
+          "name": "manifest.json",
+          "display_name": "pyapp:1.4.3-1",
+          "path": "default/pyapp-docker-qa-local/pyapp/1.4.3-1/",
+          "pkg_type": "Docker",
+          "sha256": "0000",
+          "sha1": "",
+          "depth": 0,
+          "parent_sha": "0000",
+          "infected_files": [
+            {
+              "name": "libpython3.13.so.1.0",
+              "path": "usr/local/lib/",
+              "sha256": "0000",
+              "depth": 0,
+              "display_name": "python:python:3.13.7",
+              "pkg_type": "Cpp",
+              "impact_paths": [
+                "python:python:3.13.7",
+                "",
+                "pyapp:1.4.3-1"
+              ]
+            }
+          ]
+        }
+      ],
+      "cve": "CVE-2026-82049",
+      "user_issue_id": "0"
+    },
+    {
+      "vulnerability_id": "XRAY-901516",
+      "severity": "High",
+      "type": "security",
+      "provider": "JFrog",
+      "created": "2025-12-05T20:17:54.776Z",
+      "summary": "urllib3 is a user-friendly HTTP client library for Python. Starting in version 1",
+      "impacted_artifacts": [
+        {
+          "name": "manifest.json",
+          "display_name": "pyapp:1.4.3-1",
+          "path": "default/pyapp-docker-qa-local/pyapp/1.4.3-1/",
+          "pkg_type": "Docker",
+          "sha256": "0000",
+          "sha1": "",
+          "depth": 0,
+          "parent_sha": "0000",
+          "infected_files": [
+            {
+              "name": "urllib3-2.5.0.tar.gz",
+              "path": "default/pyapp-pypi-remote-cache/15/22/9ee70a2574a4f4599c47dd506532914ce044817c7752a79b6a51286319bc/",
+              "sha256": "0000",
+              "depth": 0,
+              "display_name": "urllib3:2.5.0",
+              "pkg_type": "Pypi",
+              "impact_paths": [
+                "urllib3:2.5.0",
+                "",
+                "pyapp:1.4.3-1"
+              ]
+            }
+          ]
+        }
+      ],
+      "cve": "CVE-2025-66418",
+      "user_issue_id": "0"
+    },
+    {
+      "vulnerability_id": "XRAY-1172638",
+      "severity": "Critical",
+      "type": "security",
+      "provider": "JFrog",
+      "created": "2026-11-20T20:17:25.943Z",
+      "summary": "pip prior to v26.2.2 the certifi bundled with pip contains the compromised eMudh",
+      "impacted_artifacts": [
+        {
+          "name": "manifest.json",
+          "display_name": "pyapp:1.4.3-1",
+          "path": "default/pyapp-docker-qa-local/pyapp/1.4.3-1/",
+          "pkg_type": "Docker",
+          "sha256": "0000",
+          "sha1": "",
+          "depth": 0,
+          "parent_sha": "0000",
+          "infected_files": [
+            {
+              "path": "",
+              "depth": 0,
+              "pkg_type": "Generic",
+              "impact_paths": [
+                "pip:25.2",
+                "",
+                "pyapp:1.4.3-1"
+              ],
+              "sha256": "0000"
+            }
+          ]
+        }
+      ],
+      "cve": "CVE-2026-133949",
+      "user_issue_id": "0"
+    }
+  ]
+}

@@ -23,10 +23,23 @@ RUN --mount=type=secret,id=pipconf,target=/etc/pip.conf \
     /opt/venv/bin/pip install --require-hashes --no-deps -r /tmp/requirements.lock
 # App wheel: built on release or downloaded from Artifactory on rebuild
 COPY dist/*.whl /tmp/
-RUN /opt/venv/bin/pip install --no-cache-dir --no-deps --no-index /tmp/*.whl
+# pip leaves the venv: the app does not need it, and the libraries it vendors carry CVEs
+RUN /opt/venv/bin/pip install --no-cache-dir --no-deps --no-index /tmp/*.whl && \
+    /opt/venv/bin/python -m pip uninstall -y pip
 
-# Final image: no build tools, no root
-FROM base AS runtime
+# Runtime filesystem: base without the system pip and the pip wheel of ensurepip
+# (the scanner reads both), plus the user and the venv
+FROM base AS rootfs
+RUN python -m pip uninstall -y pip && \
+    rm -f /usr/local/lib/python3.13/ensurepip/_bundled/*.whl && \
+    useradd --system --uid 10001 --no-create-home app
+COPY --from=deps /opt/venv /opt/venv
+
+# Final image: no build tools, no root. A single layer, because the scanner reads
+# every layer: a file removed in a later layer would still count as present
+FROM scratch AS runtime
+# hadolint ignore=DL3067
+COPY --from=rootfs / /
 ARG APP_VERSION
 ARG IMAGE_REV
 ARG VCS_REF
@@ -36,12 +49,16 @@ LABEL org.opencontainers.image.title="pyapp" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.base.name="python:3.13-slim" \
       org.opencontainers.image.base.digest="${BASE_DIGEST}"
-RUN useradd --system --uid 10001 --no-create-home app
-COPY --from=deps /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:${PATH}" \
+# scratch has no environment: PATH and LANG repeat the ones of python:3.13-slim
+ENV PATH="/opt/venv/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    LANG=C.UTF-8 \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYAPP_IMAGE_VERSION="${APP_VERSION}-${IMAGE_REV}"
+# Last, so a new date does not invalidate the cache of the layers above
+ARG BUILD_DATE
+LABEL org.opencontainers.image.created="${BUILD_DATE}"
+ENV PYAPP_BUILD_DATE="${BUILD_DATE}"
 USER 10001
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s \

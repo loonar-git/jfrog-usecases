@@ -1,5 +1,5 @@
 {
-  "_comment": "SYNTHETIC payload built from the documented Xray webhook format. Replace with a real payload captured with RELAY_MODE=log and anonymized.",
+  "_comment": "SYNTHETIC payload built from the documented Xray webhook format. Kept for the cases the real capture lacks (Debian finding, an image that is not pyapp); the real one is xray-violation.real.json.",
   "created": "2026-12-13T12:00:00.000Z",
   "top_severity": "High",
   "watch_name": "pyapp-prod",

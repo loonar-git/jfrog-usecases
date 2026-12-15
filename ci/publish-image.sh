@@ -14,16 +14,19 @@ IMG="$1"; TAG="${IMG##*:}"
 REPO_PATH="${IMG#*/}"; REPO="${REPO_PATH%%/*}"
 GEN="pyapp-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
 
-jf_require_flags "docker scan" --project --format --sbom
+jf_require_flags "docker scan" --project --format --sbom --vuln --fail
 jf docker scan --help 2>&1 | grep -qi cyclonedx || die "jf docker scan has no cyclonedx format"
 
 # Gate: stops here if a policy blocks (Fail Build)
 jf docker scan "$IMG" --project=pyapp
 
 # CycloneDX SBOM of the image (all components), published next to the lock of the same revision.
-# --project is left out: cyclonedx carries vulnerabilities only, and the gate already ran above.
+# --project is needed: without it the CLI asks Xray for the contextual analysis entitlement in the
+# global scope, which the CI identity (project roles only) gets as 403. With a project, cyclonedx
+# refuses violations ("Violations are not supported in CycloneDX format"); --vuln reports
+# vulnerabilities instead, and --fail=false because the gate above already decided.
 rm -f sbom.cdx.json
-jf docker scan "$IMG" --format=cyclonedx --sbom > sbom.cdx.json
+jf docker scan "$IMG" --project=pyapp --vuln --format=cyclonedx --sbom --fail=false > sbom.cdx.json
 jq -e '.bomFormat == "CycloneDX"' sbom.cdx.json > /dev/null || die "sbom.cdx.json is not a CycloneDX document"
 
 jf docker push "$IMG"

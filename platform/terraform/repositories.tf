@@ -80,6 +80,18 @@ resource "artifactory_local_docker_v2_repository" "cache" {
   depends_on            = [project_environment.custom]
 }
 
+# Frogbot uploads each scan (CycloneDX) to <project>-frogbot and needs Deploy there. Created here
+# so the pipeline needs no admin to create it, and indexed: without it the scans fail
+# (docs: Frogbot V3, "JFrog Platform").
+resource "artifactory_local_generic_repository" "frogbot" {
+  key                  = "${local.p}-frogbot"
+  description          = "Frogbot scan results (CycloneDX), uploaded by pr.yml and frogbot-scan.yml"
+  project_key          = project_project.pyapp.key
+  project_environments = [local.env.frogbot]
+  xray_index           = true
+  depends_on           = [project_environment.custom]
+}
+
 resource "artifactory_local_generic_repository" "stage" {
   for_each             = toset(local.stages)
   key                  = "${local.p}-generic-${each.key}-local"
@@ -96,8 +108,10 @@ resource "artifactory_local_helmoci_repository" "helm" {
   description          = "Helm chart (OCI), published by hand during preparation (ci/publish-chart.sh)"
   project_key          = project_project.pyapp.key
   project_environments = [local.env.deps]
-  xray_index           = true
-  depends_on           = [project_environment.custom]
+  # Not indexed: the xray provider has no HelmOCI type for xray_binary_manager_repos, and an
+  # indexed repository outside that list flips at every apply
+  xray_index = false
+  depends_on = [project_environment.custom]
 }
 
 # --- Virtuals: single resolution address --------------------------------------------------
@@ -125,6 +139,7 @@ locals {
     { for k, r in artifactory_local_pypi_repository.stage : r.key => "Pypi" },
     { for k, r in artifactory_local_docker_v2_repository.stage : r.key => "Docker" },
     { for k, r in artifactory_local_generic_repository.stage : r.key => "Generic" },
+    { (artifactory_local_generic_repository.frogbot.key) = "Generic" },
   )
   remote_repos = merge(
     { (artifactory_remote_pypi_repository.pypi.key) = "Pypi" },

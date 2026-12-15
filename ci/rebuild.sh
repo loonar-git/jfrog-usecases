@@ -63,9 +63,15 @@ gh_output "lock_changed=$lock_changed"
 ./ci/build-image.sh "$CAND"
 
 # 5. Did any package change? Compares Debian, Python and libraries inside both images
+# The image has no pip: the Python list comes from importlib.metadata
+PY_LIST='import importlib.metadata as m, platform
+print("Python", platform.python_version())
+for d in m.distributions(): print(f"{d.name}=={d.version}")'
 pacotes() {
-  docker run --rm --entrypoint sh "$1" -c \
-    "dpkg-query -W -f='\${Package}=\${Version}\n'; python --version; pip freeze --all" | sort
+  {
+    docker run --rm --entrypoint dpkg-query "$1" -W -f='${Package}=${Version}\n'
+    docker run --rm --entrypoint python "$1" -c "$PY_LIST"
+  } | sort
 }
 # Lists and diff in the working tree (git-ignored), with the names of the spec (annex D)
 docker pull -q "$REF" > /dev/null

@@ -20,6 +20,7 @@ concurrency:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
+  JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # second exchange of jf_build_scan (ci/lib.sh)
   JFROG_CLI_BUILD_PROJECT: pyapp
 jobs:
   versions:

@@ -1,8 +1,9 @@
-"""Extracts (app_version, package, cve) from an Xray webhook payload.
+"""Turns an Xray webhook payload into one rebuild request.
 
-The structure follows the documented Xray webhook payload (issues -> impacted_artifacts ->
-infected_files). It MUST be checked against a real payload captured with RELAY_MODE=log
-before the demo (spec section 7); the test fixture is synthetic until then.
+The structure (issues -> impacted_artifacts -> infected_files) was checked against a real
+payload captured with RELAY_MODE=log on 15/12/2026 (tests/fixtures/xray-violation.real.json).
+One alert lists every issue of the watch (21 in the capture), and the rebuild workflow
+rebuilds every supported version on each dispatch, so one payload gives one dispatch.
 """
 
 import re
@@ -11,17 +12,23 @@ from dataclasses import dataclass
 APP_VERSION_RE = re.compile(r"/pyapp/(\d+\.\d+\.\d+)-\d+(?:/|$)")
 PACKAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$")
-MAX_EVENTS = 5
+MAX_CVES = 5
 
 
 @dataclass(frozen=True)
 class Event:
-    app_version: str
-    package: str  # Python package to upgrade; "" means rebuild everything (Debian or unknown)
-    cve: str
+    app_versions: tuple[str, ...]
+    # Python package to upgrade. "" upgrades everything: more than one package, or any
+    # finding outside Python libraries (Debian, the interpreter, unknown)
+    package: str
+    cves: tuple[str, ...]
 
     def client_payload(self) -> dict[str, str]:
-        return {"app_version": self.app_version, "package": self.package, "cve": self.cve}
+        return {
+            "app_version": ",".join(self.app_versions),
+            "package": self.package,
+            "cve": ",".join(self.cves),
+        }
 
 
 def _app_version(artifact: dict) -> str | None:
@@ -35,44 +42,50 @@ def _app_version(artifact: dict) -> str | None:
 
 
 def _python_package(infected: dict) -> str:
+    """Name of a PyPI package; "" when the file is not a valid PyPI package."""
     if str(infected.get("pkg_type", "")).lower() != "pypi":
         return ""
-    raw = infected.get("display_name") or infected.get("name") or ""
+    raw = infected.get("display_name") or ""
     name = str(raw).split(":", 1)[0].strip()
     return name if PACKAGE_RE.match(name) else ""
 
 
 def _cve(issue: dict) -> str:
     candidates = [issue.get("cve")]
-    candidates += [c.get("cve") for c in issue.get("cves", []) if isinstance(c, dict)]
+    candidates += [c.get("cve") for c in issue.get("cves", []) or [] if isinstance(c, dict)]
     for value in candidates:
         if isinstance(value, str) and CVE_RE.match(value):
             return value
     return ""
 
 
-def extract_events(payload: dict) -> list[Event]:
-    """Unique events, at most MAX_EVENTS, only for pyapp images with a valid version."""
-    events: list[Event] = []
-    seen: set[Event] = set()
+def extract_event(payload: dict) -> Event | None:
+    """One event for the pyapp images in the payload; None when there is none."""
+    versions: set[str] = set()
+    packages: set[str] = set()
+    other = False  # a finding that a Python package upgrade alone does not fix
+    cves: list[str] = []
     issues = payload.get("issues") if isinstance(payload, dict) else None
     for issue in issues if isinstance(issues, list) else []:
         if not isinstance(issue, dict):
             continue
-        cve = _cve(issue)
+        impacted = False
         for artifact in issue.get("impacted_artifacts", []) or []:
             if not isinstance(artifact, dict):
                 continue
             version = _app_version(artifact)
             if not version:
                 continue
+            impacted = True
+            versions.add(version)
             infected = [f for f in artifact.get("infected_files", []) or [] if isinstance(f, dict)]
-            packages = {_python_package(f) for f in infected} or {""}
-            for package in sorted(packages):
-                event = Event(version, package, cve)
-                if event not in seen:
-                    seen.add(event)
-                    events.append(event)
-                if len(events) >= MAX_EVENTS:
-                    return events
-    return events
+            names = [_python_package(f) for f in infected]
+            packages.update(n for n in names if n)
+            other = other or not names or "" in names
+        cve = _cve(issue)
+        if impacted and cve and cve not in cves and len(cves) < MAX_CVES:
+            cves.append(cve)
+    if not versions:
+        return None
+    package = next(iter(packages)) if len(packages) == 1 and not other else ""
+    return Event(tuple(sorted(versions)), package, tuple(cves))

@@ -66,10 +66,18 @@ jobs:
           helm lint --strict deploy/helm/pyapp --set image.repository=example.invalid/pyapp --set image.digest=$D
           helm template pyapp deploy/helm/pyapp --set image.repository=example.invalid/pyapp --set image.digest=$D > /dev/null
       - name: SCA by Xray (jf audit)
+        id: audit
         run: |
-          jf audit --project=pyapp
-          jf audit --project=pyapp --format=sarif > reports/jf-audit.sarif || true
-      - if: always() && hashFiles('reports/jf-audit.sarif') != ''
+          # SARIF first, so it exists even when the gate below fails the step. GitHub refuses a
+          # SARIF with no runs (jf audit writes "runs": [] when there is nothing to report).
+          # --requirements-file: without it, jf audit resolves pyproject.toml (latest versions in the
+          # ranges) instead of the lock. The dev lock contains the runtime one and pins pip.
+          jf audit --project=pyapp --requirements-file=requirements-dev.lock --format=sarif > reports/jf-audit.sarif || true
+          if jq -e '(.runs | length) > 0' reports/jf-audit.sarif > /dev/null 2>&1; then
+            echo "sarif=yes" >> "$GITHUB_OUTPUT"
+          fi
+          jf audit --project=pyapp --requirements-file=requirements-dev.lock
+      - if: always() && steps.audit.outputs.sarif == 'yes'
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: reports/jf-audit.sarif
@@ -132,10 +140,16 @@ jobs:
       pull-requests: write                   # Frogbot comments on the PR
       security-events: write
     steps:
-      - uses: jfrog/frogbot@b521695f6cce0ffb639163db14cc498db9274b95 # v3.8.3
+      # Does not block: the trial refuses the upload of the results (see the warning below)
+      - id: frogbot
+        continue-on-error: true
+        uses: jfrog/frogbot@b521695f6cce0ffb639163db14cc498db9274b95 # v3.8.3
         with:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
         env:
           JF_URL: ${{ vars.JF_URL }}
           JF_PROJECT_KEY: pyapp
           JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Frogbot warning
+        if: steps.frogbot.outcome == 'failure'
+        run: echo "::warning title=Frogbot::Frogbot failed. The trial refuses the upload of its results to pyapp-frogbot (403; Frogbot 3.7+ needs Xray Admin and Catalog Admin). The gates are jf audit and candidate-image."

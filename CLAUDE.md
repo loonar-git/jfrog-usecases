@@ -109,7 +109,7 @@ ruff check . && ruff format --check .
 pytest
 bandit -r src
 pre-commit run --all-files     # ruff, shellcheck, hadolint, actionlint e gitleaks
-jf audit --project=pyapp       # SCA local pelo Xray
+jf audit --project=pyapp --requirements-file=requirements-dev.lock   # SCA local pelo Xray, a partir do lock
 terraform -chdir=platform/terraform fmt -check && terraform -chdir=platform/terraform validate   # a partir da fase 2
 helm lint deploy/helm/pyapp    # a partir da fase 5
 ```

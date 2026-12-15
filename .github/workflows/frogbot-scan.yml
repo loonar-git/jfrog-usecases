@@ -15,7 +15,10 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jfrog/frogbot@b521695f6cce0ffb639163db14cc498db9274b95 # v3.8.3
+      # Does not block: the trial refuses the upload of the results (see the warning below)
+      - id: frogbot
+        continue-on-error: true
+        uses: jfrog/frogbot@b521695f6cce0ffb639163db14cc498db9274b95 # v3.8.3
         with:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
         env:
@@ -23,3 +26,6 @@ jobs:
           JF_PROJECT_KEY: pyapp
           JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JF_GIT_BASE_BRANCH: main
+      - name: Frogbot warning
+        if: steps.frogbot.outcome == 'failure'
+        run: echo "::warning title=Frogbot::Frogbot failed. The trial refuses the upload of its results to pyapp-frogbot (403; Frogbot 3.7+ needs Xray Admin and Catalog Admin). Fix PRs may not be opened."

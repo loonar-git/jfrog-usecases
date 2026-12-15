@@ -28,7 +28,7 @@ resource "artifactory_package_cleanup_policy" "pyapp" {
     package_types          = [each.value.type]
     repos                  = [each.value.repo]
     included_packages      = ["**"]
-    included_projects      = [project_project.pyapp.key]
+    included_projects      = [] # project-level policy (project_key): the provider requires it empty
     created_before_in_days = each.value.days
   }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ci/build-image.sh <image:tag> — builds the image and loads it into the local Docker
 # Needs JF_HOST, JF_USER, JF_TOKEN, APP_VERSION and IMAGE_REV, plus dist/*.whl and requirements.lock.
-# Optional: BASE_DIGEST (default: current digest of the base), VCS_REF (default: HEAD) and
+# Optional: BASE_DIGEST (default: current digest of the base), VCS_REF (default: HEAD), BUILD_DATE (default: now, UTC) and
 # CACHE_EXPORT (default 1; the PR uses 0 because it only reads the cache).
 # Locally: docker buildx create --use (the registry cache needs the docker-container driver).
 set -euo pipefail
@@ -17,7 +17,7 @@ compgen -G "dist/*.whl" > /dev/null || die "no wheel in dist/"
 # Base digest, saved to become an image property
 if [ -z "${BASE_DIGEST:-}" ]; then
   BASE_DIGEST=$(docker buildx imagetools inspect "$REG/pyapp-docker/python:3.13-slim" \
-    | awk '/^Digest:/{print $2; exit}')
+    | awk '/^Digest:/ && !f {print $2; f=1}')
 fi
 [[ "${BASE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || die "base digest not found or invalid: ${BASE_DIGEST:-}"
 echo "$BASE_DIGEST" > .base_digest
@@ -42,6 +42,7 @@ jf docker buildx build --load --provenance=false --platform linux/amd64 -t "$IMG
   --build-arg REGISTRY="$REG" --build-arg BASE_DIGEST="$BASE_DIGEST" \
   --build-arg APP_VERSION --build-arg IMAGE_REV \
   --build-arg VCS_REF="${VCS_REF:-$(git rev-parse HEAD)}" \
+  --build-arg BUILD_DATE="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
   --secret id=pipconf,src="$tmp/pip.conf" \
   --secret id=aptauth,src="$tmp/apt.conf" \
   --cache-from "type=registry,ref=$CACHE_REF" \

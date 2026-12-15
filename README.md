@@ -160,4 +160,4 @@ docs/                       guias da demonstração
 
 ## Limites do trial
 
-O trial Enterprise X libera Artifactory, Xray, build info, Release Bundle v2, OIDC, Cleanup Policies e MCP Server. Advanced Security, Curation, Catalog, AppTrust e Runtime aparecem bloqueados; por isso SAST, segredos e lint do Dockerfile rodam com ferramentas abertas (Bandit, gitleaks e Hadolint). Disponibilidade e licenciamento: confirme com a JFrog.
+O trial Enterprise X libera Artifactory, Xray, build info, Release Bundle v2, OIDC, Cleanup Policies e MCP Server. Advanced Security, Curation, Catalog, AppTrust e Runtime aparecem bloqueados; por isso SAST, segredos e lint do Dockerfile rodam com ferramentas abertas (Bandit, gitleaks e Hadolint). O trial também não cria evidência assinada (`jf evd create` pede Enterprise+) e recusa o envio dos resultados do Frogbot V3, que pede Catalog Admin: o job do Frogbot só deixa um aviso, e os portões do PR são o `jf audit` e a imagem candidata. Valores de referência e problemas conhecidos estão na seção 11 do [docs/preparacao.md](docs/preparacao.md). Disponibilidade e licenciamento: confirme com a JFrog.

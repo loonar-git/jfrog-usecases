@@ -11,7 +11,7 @@ import pytest
 from relay import server
 
 SECRET = "s" * 32
-FIXTURE = Path(__file__).parent / "fixtures" / "xray-violation.synthetic.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "xray-violation.real.json"
 
 
 class FakeResponse:
@@ -86,18 +86,28 @@ def test_rejects_wrong_secret(relay):
     assert opener.requests == []
 
 
-def test_dispatches_events(relay):
+def test_dispatches_one_event_per_alert(relay):
     url, opener = relay()
-    assert post(url, FIXTURE.read_bytes()) == 202
-    assert wait_for(lambda: len(opener.requests) == 2)
+    payload = json.loads(FIXTURE.read_text())
+    payload["alert_id"] = "alert-1"
+    body = json.dumps(payload).encode()
+    assert post(url, body) == 202
+    assert wait_for(lambda: len(opener.requests) == 1)
     first = opener.requests[0]
     assert first.full_url == "https://api.github.com/repos/owner/repo/dispatches"
     assert first.get_header("Authorization") == "Bearer t0ken"
-    body = json.loads(first.data)
-    assert body == {
+    assert json.loads(first.data) == {
         "event_type": "xray-violation",
-        "client_payload": {"app_version": "1.4.2", "package": "urllib3", "cve": "CVE-2099-00001"},
+        "client_payload": {
+            "app_version": "1.4.3",
+            "package": "",
+            "cve": "CVE-2026-82049,CVE-2025-66418,CVE-2026-133949",
+        },
     }
+    # Xray sent the same alert twice in the capture: the second is ignored
+    assert post(url, body) == 202
+    time.sleep(0.2)
+    assert len(opener.requests) == 1
 
 
 def test_log_mode_captures_without_dispatch(relay, tmp_path):

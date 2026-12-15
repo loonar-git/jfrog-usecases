@@ -1,8 +1,8 @@
 # Copy to terraform.tfvars (git-ignored) and adjust.
 github_repository  = "owner/jfrog-usecases" # your fork; OIDC accepts only its workflows
 oidc_provider_name = "github-pyapp"
-xray_block         = true
-prod_watch_active  = true
+# xray_block and prod_watch_active stay out of this file (default true): terraform.tfvars
+# overrides TF_VAR_*, so the switches of the demo preparation would be ignored
 cleanup_enabled    = false # true only after the first apply (policies are created inactive)
 relay_url          = "" # https://<tunnel host>/xray, when the relay is up
 # relay_secret: export TF_VAR_relay_secret=... in the shell, never in a file

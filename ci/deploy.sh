@@ -19,7 +19,7 @@ NS="pyapp-$ALVO"
 REPO="$JF_HOST/pyapp-docker-${ALVO}-local/pyapp"
 
 # Only what is in the stage repository, and always by digest; the deploy never uses the tag
-DIGEST=$(docker buildx imagetools inspect "$REPO:$TAG" | awk '/^Digest:/{print $2; exit}')
+DIGEST=$(docker buildx imagetools inspect "$REPO:$TAG" | awk '/^Digest:/ && !f {print $2; f=1}')
 [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || die "digest not found for $REPO:$TAG"
 echo "Deploying $REPO@$DIGEST ($TAG)"
 
@@ -45,7 +45,7 @@ helm upgrade --install pyapp "oci://${JF_HOST}/pyapp-helm-local/pyapp" --version
 
 # Environment tests: health and image version through the Service
 kubectl -n "$NS" port-forward svc/pyapp 18080:80 > /dev/null 2>&1 & PF=$!
-for _ in $(seq 30); do curl -fsS -o /dev/null http://127.0.0.1:18080/health && break; sleep 1; done
+for _ in $(seq 30); do curl -fs -o /dev/null http://127.0.0.1:18080/health && break; sleep 1; done
 curl -fsS http://127.0.0.1:18080/health
 versao=$(curl -fsS http://127.0.0.1:18080/version)
 echo "$versao"

@@ -1,8 +1,9 @@
 # Indexing, policies, watches and the rebuild webhook (spec sections 5 and 7).
 
+# Global scope: the trial refuses projectKey here ("projectKey parameter is not supported").
+# The list replaces the global one, so repositories outside it (sample-*) stop being indexed.
 resource "xray_binary_manager_repos" "pyapp" {
-  id          = "default"
-  project_key = project_project.pyapp.key
+  id = "default"
 
   indexed_repos = concat(
     [for k, t in local.local_repos : { name = k, type = "local", package_type = t }],
@@ -68,7 +69,8 @@ resource "xray_security_policy" "cve" {
       notify_watch_recipients            = false
       create_ticket_enabled              = false
       build_failure_grace_period_in_days = 0
-      webhooks                           = each.value.webhooks
+      # The provider rejects an empty set: null when there is no webhook (gate, or relay_url empty)
+      webhooks = length(each.value.webhooks) > 0 ? each.value.webhooks : null
 
       block_download {
         active    = false
@@ -255,10 +257,11 @@ resource "xray_watch" "release_bundles" {
   active      = true
   project_key = project_project.pyapp.key
 
+  # All Release Bundles v2 of the project: a watch on the bundle "pyapp" by name is refused
+  # until the first release creates it
   watch_resource {
-    type       = "releaseBundleV2"
+    type       = "all-releaseBundlesV2"
     bin_mgr_id = "default"
-    name       = "pyapp"
   }
 
   dynamic "assigned_policy" {

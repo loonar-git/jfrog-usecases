@@ -1,16 +1,17 @@
 # Demonstração: comandos e arquivos por bloco
 
-Este guia acompanha os slides do **Guia de demonstração da Plataforma JFrog**, bloco a bloco. Use-o para reproduzir a demonstração no seu ambiente: cada bloco diz quais arquivos abrir, quais editar e quais comandos rodar.
+Este guia acompanha os slides do **Guia de demonstração da Plataforma JFrog**, bloco a bloco. Use-o para reproduzir a demonstração no seu ambiente: cada bloco diz quais arquivos abrir, quais telas mostrar e quais comandos rodar, com o resultado esperado.
 
 A ordem é sempre a mesma:
 
 1. Faça o fork do projeto (seção "Antes de começar").
 2. Prepare o ambiente no fork com o [docs/preparacao.md](preparacao.md).
-3. Siga os blocos 1 a 9 abaixo.
+3. Antes de cada apresentação, rode a "Conferência antes de apresentar".
+4. Siga os blocos 1 a 9.
 
-Nos exemplos, `<dono>/<repo>` é o seu fork, por exemplo `fulano/jfrog-usecases`, e `<JF_HOST>` é o endereço do seu Artifactory, por exemplo `exemplo.jfrog.io`.
+Nos exemplos, `<dono>/<repo>` é o seu fork, por exemplo `fulano/jfrog-usecases`, e `$JF_HOST` é o endereço do seu Artifactory, por exemplo `exemplo.jfrog.io`.
 
-Os comandos que mudam algo no GitHub ou na JFrog (tag, push, `gh workflow`, `terraform apply`) estão marcados com **(muda o ambiente)**. Confira o comando antes de rodar.
+Os comandos que mudam algo no GitHub ou na JFrog (tag, push, `gh workflow`, `terraform apply`, chamadas de API que gravam) estão marcados com **(muda o ambiente)**. Os demais só leem. Confira cada comando antes de rodar.
 
 ## Antes de começar: o seu fork
 
@@ -51,6 +52,38 @@ A demonstração cria commits em `main`, tags `v1.4.2`, `v1.4.3` e `v1.5.0`, PRs
 
 5. **Prepare o ambiente** com o [docs/preparacao.md](preparacao.md), seções 1 a 9: ferramentas, trial da JFrog, Terraform, variáveis e ambientes do GitHub, chart, relay do webhook e as quatro cenas da demonstração. Volte aqui quando o checklist da seção 9 estiver completo.
 
+## Sessão de terminal da demonstração
+
+Abra um terminal na pasta do fork e carregue as variáveis. Todos os comandos deste guia partem daqui:
+
+```bash
+set -a; source .env; set +a          # JF_URL, JF_HOST, GH_REPO e JFROG_CLI_BUILD_PROJECT
+jf rt ping                           # OK: a JFrog CLI está autenticada (jf login)
+gh repo set-default --view           # o fork
+docker login "$JF_HOST"              # usuário da plataforma e token; só para os blocos 1 e 4
+```
+
+## Conferência antes de apresentar
+
+Rode no dia, antes de começar. Todos os comandos só leem:
+
+```bash
+# Cenas da seção 8 da preparação
+jf rt search "pyapp-docker-prod-local/pyapp/1.4.2-1/manifest.json" | jq length   # 1
+jf rt search "pyapp-docker-qa-local/pyapp/1.4.3-1/manifest.json" | jq length     # 1
+grep '^version' pyproject.toml                                                     # 1.5.0, depois de git pull
+git ls-remote --tags origin 'v1.5.0'                                               # nada
+gh pr list                                                                         # o PR vulnerável, aberto
+
+# Portões e watches
+jf xr curl -s "/api/v2/policies/pyapp-security?projectKey=pyapp" | jq -c '.rules[].actions'   # fail_build: true
+jf xr curl -s "/api/v2/watches?projectKey=pyapp" | jq -c '.[] | {name: .general_data.name, active: (.general_data.active // false)}'
+#   pyapp-prod com active false; pyapp-builds e pyapp-release-bundles com active true
+gh workflow list --all                     # pyapp-image-rebuild desligado; pyapp-frogbot-scan ligado
+```
+
+Se algo divergir, refaça o passo correspondente da seção 8 da preparação.
+
 ## Bloco 1. Caso de uso (5 min)
 
 Slides: riscos que a demonstração ataca, a mesma versão do app em três imagens, os três artefatos ligados entre si.
@@ -59,11 +92,27 @@ Arquivos para abrir:
 
 | Arquivo | O que mostrar |
 | --- | --- |
-| `pyproject.toml` | Versão do app (1.4.2) e dependências por faixa |
+| `pyproject.toml` | Versão do app e dependências por faixa |
 | `requirements.lock` | Cada dependência fixada, com o hash de cada pacote |
-| `src/pyapp/app.py` | Rotas `/health` e `/version`; `/version` mostra a versão do app e a da imagem |
-| `Dockerfile` | Base `python:3.13-slim` fixada por digest e dois estágios |
+| `src/pyapp/app.py` | Rotas `/health` e `/version`; `/version` mostra a versão do app, a da imagem e a data do build |
+| `Dockerfile` | Base `python:3.13-slim` fixada por digest; imagem final sem pip, sem root e numa camada só |
 | `ci/publish-image.sh` | Propriedades de rastreio gravadas na imagem (`app.version`, `image.rev`, `base.digest`, `lock.sha256`, `vcs.commit`, `rebuild.reason`) |
+
+Comandos:
+
+```bash
+grep -A3 '^urllib3==' requirements.lock                     # versão fixada e hashes
+
+# Propriedades da imagem que está em PROD
+jf rt search "pyapp-docker-prod-local/pyapp/1.4.2-1/manifest.json" \
+  | jq '.[0].props | with_entries(select(.key | test("^(app|image|base|lock|vcs\\.commit|rebuild)")))'
+
+# A imagem de PROD rodando na sua máquina, pelo digest
+D=sha256:$(jf rt search "pyapp-docker-prod-local/pyapp/1.4.2-1/manifest.json" | jq -r '.[0].sha256')
+docker run --rm -d -p 8080:8080 --name pyapp-demo "$JF_HOST/pyapp-docker-prod-local/pyapp@$D"
+curl -s localhost:8080/version                              # {"app":"1.4.2","image":"1.4.2-1","built":"..."}
+docker rm -f pyapp-demo
+```
 
 ## Bloco 2. Fundação (10 min)
 
@@ -78,13 +127,23 @@ Arquivos para abrir:
 | `platform/terraform/xray.tf` | Políticas e watches |
 | `.github/workflows/release.yml` | Login por OIDC, sem senha guardada (`oidc-provider-name`) |
 
-Comandos (só leitura):
+Comandos:
 
 ```bash
 terraform -chdir=platform/terraform output     # repositórios, mapeamentos OIDC e Cleanup Policies
+
+# Repositórios do projeto: tipo, tecnologia e nome
+jf rt curl -s "/api/repositories?project=pyapp" | jq -r '.[] | "\(.type)\t\(.packageType)\t\(.key)"'
+
+# Mapeamentos OIDC: um por grupo de workflows, mais o da varredura de build
+jf api /access/api/v1/oidc/github-pyapp/identity_mappings 2>/dev/null | jq -r '.[] | "\(.priority)\t\(.name)"'
+
+# Políticas e watches do Xray
+jf xr curl -s "/api/v2/policies?projectKey=pyapp" | jq -r '.result[] | "\(.type)\t\(.name)"'
+jf xr curl -s "/api/v2/watches?projectKey=pyapp" | jq -r '.[].general_data.name'
 ```
 
-Telas: Projects, Repositories, Manage Integrations, Global Roles e Packages Settings.
+Telas: Projects, Repositories, Manage Integrations (OIDC), Global Roles e Packages Settings (Enforce Strict Tag Overwrite).
 
 ## Bloco 3. Build ao vivo (15 min)
 
@@ -94,7 +153,7 @@ O commit da 1.5.0 já está em `main`, sem tag (preparação, seção 8, passo 7
 
 | Arquivo | Mudança |
 | --- | --- |
-| `src/pyapp/app.py` | Uma mudança visível no app |
+| `src/pyapp/app.py` e `tests/test_app.py` | Uma mudança visível no app |
 | `pyproject.toml` | `version = "1.5.0"` |
 | `requirements.lock` e `requirements-dev.lock` | Refeitos com `--upgrade` |
 | `config/supported-versions.json` | `["1.4.2", "1.5.0"]` |
@@ -104,21 +163,26 @@ Ao vivo, crie a tag **(muda o ambiente)** e acompanhe o workflow `pyapp`:
 ```bash
 git pull origin main
 git tag v1.5.0 && git push origin v1.5.0
-gh run list --workflow release.yml --limit 1
-gh run watch                                   # escolha a execução da tag v1.5.0
+sleep 10; gh run list --workflow release.yml --limit 1
+gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
-Depois do build, confira no Artifactory (só leitura):
+O lançamento leva de 4 a 6 minutos: testes, wheel, imagem, varredura antes do push, publicação, build info, Release Bundle e promoção para QA.
 
-```bash
-jf rt search "pyapp-docker-dev-local/pyapp/1.5.0-1/manifest.json"      # imagem e propriedades
-jf rt search "pyapp-generic-dev-local/pyapp/1.5.0/1/"                  # lock, relatórios e sbom.cdx.json
-```
-
-O número do build é o número da execução do workflow. Anote-o para o bloco 6:
+O número do build é o número da execução do workflow. Guarde-o para os blocos 5 e 6:
 
 ```bash
 gh run list --workflow release.yml --json number,headBranch -q '.[] | "\(.headBranch) \(.number)"'
+N=<número do build da v1.5.0>
+```
+
+Depois do build, confira no Artifactory:
+
+```bash
+jf rt search "pyapp-docker-dev-local/pyapp/1.5.0-1/manifest.json" | jq '.[0].props["app.version","image.rev","rebuild.reason"]'
+jf rt search "pyapp-generic-dev-local/pyapp/1.5.0/1/*" | jq -r '.[].path'      # lock, SBOM e relatórios
+jf rt curl -s "/api/build/pyapp/$N?project=pyapp" \
+  | jq '.buildInfo | {number, started, commit: .vcs[0].revision, modules: [.modules[].id], statuses: [.statuses[]?.status]}'
 ```
 
 Telas: Builds (commit, dependências e artefatos com checksum), Packages e Artifacts.
@@ -127,38 +191,74 @@ Telas: Builds (commit, dependências e artefatos com checksum), Packages e Artif
 
 Slides: as mesmas políticas agem do editor ao cluster; quatro políticas; como o Xray decide.
 
-**Editor:** varredura local das dependências pelo Xray (só leitura):
+**Editor:** varredura local das dependências pelo Xray, a partir do lock:
 
 ```bash
-jf audit --project=pyapp
+jf audit --project=pyapp --requirements-file=requirements-dev.lock
 ```
 
-**Pull request barrado:** o PR com a biblioteca vulnerável já está aberto (preparação, seção 8, passo 8). Mostre o comentário do Frogbot e o job `candidate-image`, que constrói a imagem do PR sem publicar e falha no Xray. Para rodar de novo ao vivo **(muda o ambiente)**:
+Sem `--requirements-file`, o `jf audit` resolve o `pyproject.toml` e pega as versões mais novas das faixas, e não as do lock.
+
+**Pull request barrado:** o PR com a biblioteca vulnerável já está aberto (preparação, seção 8, passo 8). Mostre:
+
+- o job `checks`, reprovado pelo `jf audit`;
+- os alertas do Xray na aba Security do PR;
+- o job `candidate-image`, que constrói a imagem do PR sem publicar e falha no Xray.
+
+O job `frogbot` não reprova: o trial recusa o envio dos resultados do Frogbot (403), e o job só deixa um aviso.
 
 ```bash
 gh pr list
-gh pr checks <número do PR>
-gh run rerun <id da execução> --failed        # id em: gh run list --workflow pr.yml
+gh pr checks <número do PR>                                  # checks e candidate-image: fail
+gh api "repos/{owner}/{repo}/code-scanning/alerts?ref=refs/pull/<número do PR>/merge" --jq '.[].rule.id'
+```
+
+Para rodar de novo ao vivo **(muda o ambiente)**:
+
+```bash
+RUN=$(gh run list --workflow pr.yml --branch <branch do PR> --limit 1 --json databaseId -q '.[0].databaseId')
+gh run rerun "$RUN" --failed
+gh run watch "$RUN"
 ```
 
 Arquivos para abrir:
 
 | Arquivo | O que mostrar |
 | --- | --- |
-| `.github/workflows/pr.yml` | Jobs `checks`, `candidate-image` e `frogbot` |
+| `.github/workflows/pr.yml` | Jobs `checks`, `candidate-image` e `frogbot` (este só avisa) |
 | `ci/build-image.sh` | `CACHE_EXPORT=0`: o PR lê o cache sem gravar |
 | `requirements.lock` no PR | A versão vulnerável da biblioteca |
 
-**Build barrado:** em `ci/publish-image.sh`, a varredura `jf docker scan --project=pyapp` roda antes do push. Se a política barrar, nada é publicado.
+**Build barrado:** em `ci/publish-image.sh`, a varredura `jf docker scan --project=pyapp` roda antes do push. Se a política barrar, nada é publicado. A regra que barra:
 
-**SBOM da imagem em produção** (só leitura):
+```bash
+jf xr curl -s "/api/v2/policies/pyapp-security?projectKey=pyapp" | jq '.rules[] | {name, criteria, actions}'
+```
+
+**A imagem de PROD vista pelo Xray:** a `1.4.2-1` foi publicada com a biblioteca vulnerável e a base antiga, em modo aviso (preparação, seção 8):
+
+```bash
+docker pull "$JF_HOST/pyapp-docker-prod-local/pyapp:1.4.2-1"
+jf docker scan "$JF_HOST/pyapp-docker-prod-local/pyapp:1.4.2-1" --project=pyapp --fail=false
+```
+
+**Violações registradas pelas watches:**
+
+```bash
+jf xr curl -s -X POST /api/v1/violations -H 'Content-Type: application/json' \
+  -d '{"filters": {"watch_name": "pyapp-builds", "min_severity": "High"}, "pagination": {"limit": 10}}' \
+  | jq -r '.violations[] | "\(.severity)\t\(.issue_id)\t\(.impacted_artifacts[0])"'
+```
+
+**SBOM da imagem em produção:**
 
 ```bash
 jf rt download "pyapp-generic-prod-local/pyapp/1.4.2/1/sbom.cdx.json" ./ --flat
 jq '.components | length' sbom.cdx.json
+jq -r '.components[] | select(.name == "urllib3") | "\(.name) \(.version)"' sbom.cdx.json
 ```
 
-Telas: Scans List, Watches & Policies e Reports. O pacote malicioso aparece na imagem de exemplo que o trial oferece.
+Telas: Scans List, Watches & Policies, Watch Violations e Reports. O pacote malicioso aparece na imagem de exemplo que o trial oferece.
 
 ## Bloco 5. Cadeia e atestação (10 min)
 
@@ -171,7 +271,22 @@ Arquivos para abrir:
 | `ci/finalize-build.sh` | Publica o build info, varre o build e cria o Release Bundle assinado com a chave `pyapp-rb` |
 | `requirements.lock` publicado em `pyapp-generic-*-local` | O lock que acompanha cada imagem |
 
-Telas: Builds, Release Lifecycle e aba Evidence dos pacotes. Se o trial não criar evidência assinada (preparação, seção 6), mostre o build info e o Release Bundle.
+Comandos:
+
+```bash
+# Release Bundles: um registro assinado por versão de imagem
+jf release-bundle-search versions pyapp --project=pyapp
+
+# O lock publicado é o mesmo que a imagem declara (lock.sha256)
+jf rt download "pyapp-generic-prod-local/pyapp/1.4.2/1/requirements.lock" ./lock-1.4.2-1/ --flat
+sha256sum lock-1.4.2-1/requirements.lock | cut -d' ' -f1
+jf rt search "pyapp-docker-prod-local/pyapp/1.4.2-1/manifest.json" | jq -r '.[0].props["lock.sha256"][0]'   # igual
+
+# O commit de origem, no build info
+jf rt curl -s "/api/build/pyapp/$N?project=pyapp" | jq -r '.buildInfo.vcs[0] | "\(.url) \(.revision)"'
+```
+
+Telas: Builds, Release Lifecycle e aba Evidence dos pacotes. O trial Enterprise X não cria evidência assinada (`jf evd create` pede Enterprise+; preparação, seção 6): mostre o build info e o Release Bundle, e apresente a evidência como recurso do Enterprise+.
 
 ## Bloco 6. Promoção e deploy (15 min)
 
@@ -187,14 +302,14 @@ gh run list --workflow release.yml --json number,headBranch -q '.[] | "\(.headBr
 
 ```bash
 gh workflow run pyapp-promote -f build_name=pyapp -f build_number=<número do build da v1.4.3> -f alvo=prod
-gh run watch
+sleep 10; gh run watch "$(gh run list --workflow promote.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
 **Promoção aprovada:** leve a `1.5.0-1`, que o lançamento já deixou em QA, para PROD **(muda o ambiente)**. O ambiente `prod` do GitHub pede aprovação; aprove na tela da execução:
 
 ```bash
 gh workflow run pyapp-promote -f build_name=pyapp -f build_number=<número do build da v1.5.0> -f alvo=prod
-gh run watch
+sleep 10; gh run watch "$(gh run list --workflow promote.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
 O job promove, cria um cluster kind, implanta pelo digest e testa `/health` e `/version`.
@@ -203,14 +318,14 @@ O job promove, cria um cluster kind, implanta pelo digest e testa `/health` e `/
 
 ```bash
 gh workflow run pyapp-deploy -f ambiente=prod -f tag=1.4.2-1
-gh run watch
+sleep 10; gh run watch "$(gh run list --workflow deploy.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
 Arquivos para abrir:
 
 | Arquivo | O que mostrar |
 | --- | --- |
-| `ci/promote.sh` | Portão do Xray e promoção repositório por repositório |
+| `ci/promote.sh` | Portão do Xray, cópia da imagem e dos arquivos do build, e status do build |
 | `ci/deploy.sh` | Digest lido no repositório do ambiente; o deploy nunca usa a tag |
 | `deploy/helm/pyapp/values.yaml` | Só `image.repository` e `image.digest`, sem campo de tag |
 
@@ -241,7 +356,7 @@ O cluster é um kind criado dentro do job e apagado no fim dele (veja "Implanta�
    Promoted to prod: pyapp:1.5.0-1
    Deploying <JF_HOST>/pyapp-docker-prod-local/pyapp@sha256:<digest> (1.5.0-1)
    {"status":"ok"}
-   {"app":"1.5.0","image":"1.5.0-1"}
+   {"app":"1.5.0","image":"1.5.0-1","built":"<data e hora UTC do build>", ...}
    Deployed to prod: <JF_HOST>/pyapp-docker-prod-local/pyapp@sha256:<digest> (1.5.0-1, chart <versão>)
    ```
 
@@ -250,10 +365,11 @@ O cluster é um kind criado dentro do job e apagado no fim dele (veja "Implanta�
 3. **Confira a imagem no Artifactory:**
 
    ```bash
-   jf rt search "pyapp-docker-prod-local/pyapp/1.5.0-1/manifest.json"
+   jf rt search "pyapp-docker-prod-local/pyapp/1.5.0-1/manifest.json" | jq -r '.[0].sha256'
+   jf rt curl -s "/api/build/pyapp/<número do build da v1.5.0>?project=pyapp" | jq -r '[.buildInfo.statuses[]?.status] | join(",")'   # QA,PROD
    ```
 
-   O `sha256` do `manifest.json` é o digest da imagem e deve ser igual ao da linha `Deploying`. Na tela Builds, o histórico de promoção do build mostra o status `PROD`.
+   O `sha256` do `manifest.json` é o digest da imagem e deve ser igual ao da linha `Deploying`.
 
 Resultado esperado em cada cena:
 
@@ -261,7 +377,7 @@ Resultado esperado em cada cena:
 | --- | --- | --- |
 | Promoção barrada da `1.4.3-1` | **Falha, e esse é o resultado certo** | O passo "Xray gate and promotion" falha no `jf build-scan`, que aponta a violação; os passos de deploy ficam pulados; `jf rt search "pyapp-docker-prod-local/pyapp/1.4.3-1/manifest.json"` devolve `[]` |
 | Promoção aprovada da `1.5.0-1` | Passa | As cinco linhas acima e a imagem em `pyapp-docker-prod-local` |
-| Volta de versão para `1.4.2-1` | Passa | `{"app":"1.4.2","image":"1.4.2-1"}` e `Deployed to prod: ... (1.4.2-1, chart <versão>)` |
+| Volta de versão para `1.4.2-1` | Passa | `{"app":"1.4.2","image":"1.4.2-1","built":"..."}` e `Deployed to prod: ... (1.4.2-1, chart <versão>)` |
 
 Se falhar fora do esperado, procure a mensagem no log:
 
@@ -279,63 +395,105 @@ gh run view <id da execução> --log-failed
 | `helm upgrade` falha depois de 5 minutos (`--wait`) | O pod não ficou pronto: imagem não baixada (segredo de pull ou permissão de leitura da identidade OIDC) ou app parando ao iniciar | Confira o mapeamento OIDC de deploy em `platform/terraform/oidc.tf` e as claims do token (preparação, seção 4). O cluster some com o job; para ver os pods, inclua no workflow, de forma temporária, um passo com `if: failure()` que rode `kubectl -n pyapp-<ambiente> describe pods` e `kubectl -n pyapp-<ambiente> logs deploy/pyapp` |
 | `error: unexpected version: ...` | O app respondeu outra tag em `/version` | A imagem no estágio não é a esperada; confira as propriedades do `manifest.json` |
 | `error: deployment runs ..., expected ...` | O Deployment não usa o digest lido | O chart foi alterado; confira `deploy/helm/pyapp/templates/_helpers.tpl` |
+| 403 no status do build ou no `jf build-scan` | O mapeamento OIDC global `pyapp-build-scan` ou o grupo `pyapp-ci-build-scan` não existem | Reaplique o Terraform (`platform/terraform/oidc.tf`) |
 
 ## Bloco 7. Rebuild automático (15 min)
 
 Slides: uma CVE nova gera a próxima imagem, sem tocar no código; `1.4.2-1` e `1.4.2-2` lado a lado.
 
-Ligue o rebuild e a watch de PROD **(muda o ambiente)**:
+**Antes do bloco** (pode ser antes da apresentação), suba o relay em modo de envio. Você precisa de um token fine-grained do GitHub só com Contents: write no fork (preparação, seção 7). Faça tudo no mesmo terminal, com cada `export` numa linha **(muda o ambiente)**:
 
 ```bash
-gh workflow enable pyapp-image-rebuild
-terraform -chdir=platform/terraform apply -var prod_watch_active=true
+export RELAY_SECRET=$(openssl rand -hex 24)
+export TF_VAR_relay_secret="$RELAY_SECRET"
+export GH_REPO=<dono>/<repo>
+read -rs GH_TOKEN                     # cole o token fine-grained numa linha sozinha
+export GH_TOKEN
+tools/xray-webhook-relay/run-demo.sh dispatch       # imprime relay_url = "https://<...>.trycloudflare.com/xray"
+unset GH_TOKEN                        # o relay já recebeu o token
 ```
 
-Na tela da watch `pyapp-prod`, aplique a watch ao conteúdo existente ("Apply on existing content"). A violação na `1.4.2-1` dispara o webhook, o relay e o workflow `pyapp-image-rebuild`:
+**Ao vivo**, ligue o rebuild, o webhook e a watch de PROD num só apply **(muda o ambiente)**. Sem o `relay_url`, o apply apaga o webhook:
 
 ```bash
-gh run list --workflow rebuild.yml --limit 1
-gh run watch
+gh api -X PUT 'repos/{owner}/{repo}/actions/workflows/rebuild.yml/enable'   # funciona também no estado disabled_fork
+terraform -chdir=platform/terraform apply -var xray_block=true -var prod_watch_active=true \
+  -var relay_url='https://<endereço impresso>.trycloudflare.com/xray'
 ```
+
+Aplique a watch `pyapp-prod` ao conteúdo existente: na tela da watch, "Apply on existing content", ou pela API **(muda o ambiente)**:
+
+```bash
+jf xr curl -s -X POST "/api/v1/applyWatch?projectKey=pyapp" -H 'Content-Type: application/json' \
+  -d '{"watch_names": ["pyapp-prod"], "date_range": {"start_date": "2026-01-01T00:00:00Z", "end_date": "2099-01-01T00:00:00Z"}}'
+```
+
+A violação na `1.4.2-1` chega em segundos ao relay, que dispara o `pyapp-image-rebuild`:
+
+```bash
+docker logs --since 5m pyapp-xray-relay | grep -E 'POST /xray|dispatched|already handled'
+#   POST /xray 202 e "dispatched {...} -> HTTP 204"; se o Xray mandar o mesmo alerta de novo, "already handled"
+sleep 10; gh run list --workflow rebuild.yml --limit 1
+gh run watch "$(gh run list --workflow rebuild.yml --limit 1 --json databaseId -q '.[0].databaseId')"
+```
+
+O relay faz um disparo por alerta. O `package` vem vazio quando há falha fora das bibliotecas Python (como o Python 3.13.7 da base antiga): o rebuild então atualiza tudo dentro das faixas e troca a base pelo digest atual.
 
 Reserva, se o webhook não chegar **(muda o ambiente)**:
 
 ```bash
-gh workflow run pyapp-image-rebuild -f upgrade_package=<biblioteca>
+gh workflow run pyapp-image-rebuild -f upgrade_package=<biblioteca>    # vazio atualiza tudo
 ```
 
-Depois do rebuild, compare as duas imagens (só leitura):
+Depois do rebuild, compare as duas imagens:
 
 ```bash
 jf rt download "pyapp-generic-dev-local/pyapp/1.4.2/2/mudancas.txt" ./ --flat
 cat mudancas.txt                                  # pacotes Debian, Python e bibliotecas que mudaram
+
+for t in 1.4.2-1 1.4.2-2; do
+  jf rt search "pyapp-docker-*-local/pyapp/$t/manifest.json" \
+    | jq -c --arg t "$t" '.[0].props | {tag: $t, base: .["base.digest"][0][0:19], lock: .["lock.sha256"][0][0:12], reason: .["rebuild.reason"][0]}'
+done
 ```
 
-A `1.5.0`, em dia, não ganha imagem nova. A `1.4.2-2` segue para QA pelos mesmos portões.
+A `1.4.2-2` tem outra base e outro lock, `rebuild.reason` igual a `dependencias` e a mesma versão do app. O rebuild também dispara o `pyapp-promote` para QA e, se o lock mudou e `main` está na mesma versão, abre um PR com o lock novo. A `1.5.0`, em dia, não ganha imagem nova.
 
 Arquivos para abrir:
 
 | Arquivo | O que mostrar |
 | --- | --- |
-| `.github/workflows/rebuild.yml` | Gatilhos: webhook, agenda semanal, merge do Frogbot e disparo manual |
+| `.github/workflows/rebuild.yml` | Gatilhos: webhook, agenda semanal, merge de lock e disparo manual |
 | `ci/rebuild.sh` | Lock refeito, imagem candidata, comparação de pacotes, testes e fumaça |
-| `tools/xray-webhook-relay/relay/server.py` | O relay que converte o webhook do Xray em `repository_dispatch` |
+| `tools/xray-webhook-relay/relay/server.py` e `parser.py` | O relay que converte o alerta do Xray em um `repository_dispatch` |
 
-Telas: Watch Violations, Threat Hub e Builds.
+Telas: Watch Violations, Threat Hub e Builds (build `pyapp-image-rebuild`).
 
 ## Bloco 8. Operação e IA (5 min)
 
 Slides: a plataforma responde o que roda onde, por consulta ou por IA.
 
-**Consulta de rastreio:** as consultas AQL estão em [docs/consultas.md](consultas.md). Salve uma delas num arquivo `consulta.aql` e rode (só leitura):
+**Consulta de rastreio:** as consultas AQL estão em [docs/consultas.md](consultas.md). Por exemplo, todas as imagens da 1.4.2, em qualquer estágio, e as geradas por rebuild:
 
 ```bash
-jf rt curl -XPOST /api/search/aql -H "Content-Type: text/plain" -d @consulta.aql
+cat > consulta.aql <<'EOF'
+items.find({"repo": {"$match": "pyapp-docker-*-local"}, "name": "manifest.json", "@app.version": "1.4.2"}).include("repo", "path", "property")
+EOF
+jf rt curl -s -XPOST /api/search/aql -H "Content-Type: text/plain" -d @consulta.aql | jq -r '.results[] | "\(.repo)/\(.path)"'
+
+cat > consulta.aql <<'EOF'
+items.find({"repo": {"$match": "pyapp-docker-*-local"}, "name": "manifest.json", "@rebuild.reason": "dependencias"}).include("repo", "path", "created")
+EOF
+jf rt curl -s -XPOST /api/search/aql -H "Content-Type: text/plain" -d @consulta.aql | jq -r '.results[] | "\(.created)\t\(.repo)/\(.path)"'
 ```
 
-**IA:** com o MCP Server da JFrog configurado no Claude Code (preparação, seção 3), pergunte: "quais imagens usam esta versão do urllib3?".
+**IA:** com o MCP Server da JFrog configurado no Claude Code (preparação, seção 3), pergunte: "quais imagens do projeto pyapp usam o urllib3 2.5.0?".
 
-**Retenção:** `platform/terraform/cleanup.tf` mostra as Cleanup Policies, só em DEV e no cache do build.
+**Retenção:** `platform/terraform/cleanup.tf` mostra as Cleanup Policies, só em DEV e no cache do build:
+
+```bash
+terraform -chdir=platform/terraform output    # pyapp-cleanup-*
+```
 
 Telas: OneModel GraphQL, Integrations e Cleanup Policies.
 
@@ -345,5 +503,12 @@ Sem comandos. As telas de Advanced Security, Curation, AppTrust e Runtime aparec
 
 ## Depois da demonstração
 
-- Desligue o rebuild e a watch de PROD **(muda o ambiente)**: `gh workflow disable pyapp-image-rebuild` e `terraform -chdir=platform/terraform apply -var prod_watch_active=false`.
-- Para repetir do zero, apague o fork e crie outro, com um trial novo, ou volte o trial a um estado limpo com `terraform destroy` e `apply` e refaça a seção 8 da preparação.
+Desligue o rebuild, a watch de PROD e o webhook, e pare o relay **(muda o ambiente)**:
+
+```bash
+gh workflow disable pyapp-image-rebuild
+terraform -chdir=platform/terraform apply -var xray_block=true -var prod_watch_active=false -var relay_url=''
+docker rm -f pyapp-xray-relay pyapp-relay-tunnel
+```
+
+Revogue o token fine-grained do GitHub usado pelo relay. Para repetir do zero, apague o fork e crie outro, com um trial novo, ou volte o trial a um estado limpo com `terraform destroy` e `apply` e refaça a seção 8 da preparação.

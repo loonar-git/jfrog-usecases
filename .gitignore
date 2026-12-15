@@ -5,6 +5,7 @@ CLAUDE.local.md
 .claude/settings.local.json
 *.pem
 *.key
+*.key.asc
 *.p12
 *.pfx
 
@@ -14,6 +15,8 @@ CLAUDE.local.md
 .terraform/
 *.tfvars
 !*.tfvars.example
+tfplan
+*.tfplan
 crash.log
 
 # Build artifacts and image build state
@@ -44,3 +47,4 @@ htmlcov/
 .idea/
 .vscode/
 .DS_Store
+pyapp-rb.pub.asc

@@ -1,4 +1,5 @@
-"""HTTP server: POST /xray. Stateless; logs only data without credentials.
+"""HTTP server: POST /xray. Logs only data without credentials. Keeps the last alert ids in
+memory: Xray may send the same alert more than once (twice in the capture of 15/12/2026).
 
 Environment:
   RELAY_SECRET   shared secret expected in the X-Relay-Secret header (required)
@@ -17,12 +18,15 @@ import sys
 import threading
 import time
 import urllib.request
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from relay.parser import extract_events
+from relay.parser import extract_event
 
 MAX_BODY = 1_000_000
+SEEN_ALERTS: deque[str] = deque(maxlen=100)
+SEEN_LOCK = threading.Lock()
 GITHUB_API = "https://api.github.com"
 log = logging.getLogger("relay")
 
@@ -71,18 +75,26 @@ def process(config: Config, raw: bytes, opener=urllib.request.urlopen) -> None:
         log.info("captured payload: %s (%d bytes)", target, len(raw))
         return
     try:
-        events = extract_events(json.loads(raw))
+        payload = json.loads(raw)
+        event = extract_event(payload)
     except (ValueError, TypeError):
         log.warning("invalid JSON payload ignored")
         return
-    if not events:
+    if event is None:
         log.info("no pyapp event in the payload")
-    for event in events:
-        try:
-            status = dispatch(config, event.client_payload(), opener)
-            log.info("dispatched %s -> HTTP %s", event.client_payload(), status)
-        except Exception as exc:  # noqa: BLE001 - log and continue, never echo the token
-            log.error("dispatch failed for %s: %s", event.client_payload(), type(exc).__name__)
+        return
+    alert = payload.get("alert_id")
+    if isinstance(alert, str) and alert:
+        with SEEN_LOCK:
+            if alert in SEEN_ALERTS:
+                log.info("alert %s already handled", alert[:40])
+                return
+            SEEN_ALERTS.append(alert)
+    try:
+        status = dispatch(config, event.client_payload(), opener)
+        log.info("dispatched %s -> HTTP %s", event.client_payload(), status)
+    except Exception as exc:  # noqa: BLE001 - log, never echo the token
+        log.error("dispatch failed for %s: %s", event.client_payload(), type(exc).__name__)
 
 
 def make_handler(config: Config, opener=urllib.request.urlopen):

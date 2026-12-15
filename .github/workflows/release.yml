@@ -10,6 +10,7 @@ concurrency:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
+  JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # second exchange of jf_build_scan (ci/lib.sh)
   JFROG_CLI_BUILD_PROJECT: pyapp
 jobs:
   release:
@@ -64,9 +65,10 @@ jobs:
       - name: Wheel, lock and reports, only after the image passed Xray
         run: |
           D="pyapp-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
-          jf rt upload "dist/*.whl" "pyapp-pypi-dev-local/pyapp/${APP_VERSION}/"
+          # --flat=false is the default: the local folder (dist/, reports/) would become part of the path
+          jf rt upload "dist/*.whl" "pyapp-pypi-dev-local/pyapp/${APP_VERSION}/" --flat
           jf rt upload requirements.lock "$D/"
-          jf rt upload "reports/*" "$D/reports/"
+          jf rt upload "reports/*" "$D/reports/" --flat
       - id: final
         name: Build info, scan and Release Bundle
         run: ./ci/finalize-build.sh

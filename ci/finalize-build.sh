@@ -16,7 +16,7 @@ jf_require_flags "release-bundle-create" --spec --signing-key --project
 jf rt build-collect-env "$B" "$N"
 jf rt build-add-git "$B" "$N"
 jf rt build-publish "$B" "$N" --project=pyapp
-jf build-scan "$B" "$N" --project=pyapp      # gate: stops here if the watch fails the build
+jf_build_scan "$B" "$N"      # gate: stops here if the watch fails the build
 
 spec=$(mktemp); trap 'rm -f "$spec"' EXIT
 printf '{"files":[{"build":"%s/%s","project":"pyapp"}]}\n' "$B" "$N" > "$spec"

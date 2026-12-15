@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 source ci/lib.sh
 require_env JF_HOST JF_USER JF_TOKEN
 CHART=deploy/helm/pyapp
-VERSION=$(helm show chart "$CHART" | awk '/^version:/{print $2; exit}')
+VERSION=$(helm show chart "$CHART" | awk '/^version:/ && !f {print $2; f=1}')
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid chart version in $CHART/Chart.yaml: $VERSION"
 REF="oci://${JF_HOST}/pyapp-helm-local/pyapp"
 

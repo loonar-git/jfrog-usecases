@@ -53,5 +53,57 @@ jf_require_flags() {
 }
 
 # Writes to GITHUB_OUTPUT / GITHUB_ENV only inside GitHub Actions.
+# Build operations that a token with only project roles cannot do: jf build-scan and the build
+# status (403 on both, tested on 2026-12-15). In GitHub Actions a second OIDC exchange asks for
+# the global mapping pyapp-build-scan, whose token carries the group pyapp-ci-build-scan (READ,
+# ANNOTATE, WRITE and SCAN on the pyapp builds; platform/terraform/oidc.tf). Outside Actions the
+# helpers use the configured server.
+
+# Sets BUILD_OPS_TOKEN (not exported) and masks it. Call it directly, not inside $( ).
+build_ops_token() {
+  require_env ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN JF_URL JF_OIDC_PROVIDER
+  local id body
+  id=$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}" \
+    | jq -r '.value // empty') || die "could not get a GitHub OIDC token"
+  [ -n "$id" ] || die "empty GitHub OIDC token"
+  echo "::add-mask::$id"
+  body=$(jq -n --arg t "$id" --arg p "$JF_OIDC_PROVIDER" '{
+    grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+    subject_token_type: "urn:ietf:params:oauth:token-type:id_token",
+    subject_token: $t, provider_name: $p, identity_mapping_name: "pyapp-build-scan"}')
+  BUILD_OPS_TOKEN=$(curl -fsS -XPOST -H "Content-Type: application/json" \
+    "${JF_URL%/}/access/api/v1/oidc/token" -d "$body" | jq -r '.access_token // empty') \
+    || die "OIDC exchange for the build operations failed"
+  [ -n "$BUILD_OPS_TOKEN" ] || die "empty token from the build operations exchange"
+  echo "::add-mask::$BUILD_OPS_TOKEN"
+}
+
+# jf_build_scan <build> <number> [extra flags]
+jf_build_scan() {
+  local b="$1" n="$2"; shift 2
+  if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+    jf build-scan "$b" "$n" --project=pyapp "$@"
+    return
+  fi
+  build_ops_token
+  jf build-scan "$b" "$n" --project=pyapp --url="${JF_URL%/}" --access-token="$BUILD_OPS_TOKEN" "$@"
+}
+
+# jf_build_status <build> <number> <status> <comment>: records the status in the promotion
+# history, with no target repository (nothing is copied or moved).
+jf_build_status() {
+  local path body
+  path="/api/build/promote/$1/$2?project=pyapp"
+  body=$(jq -nc --arg s "$3" --arg c "$4" '{status: $s, comment: $c}')
+  if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+    # (jf rt curl does not pass stdin to curl: the body goes inline)
+    jf rt curl -sS --fail -XPOST -H "Content-Type: application/json" "$path" -d "$body" > /dev/null
+    return
+  fi
+  build_ops_token
+  curl -fsS -XPOST -H "Authorization: Bearer $BUILD_OPS_TOKEN" -H "Content-Type: application/json" \
+    "${JF_URL%/}/artifactory$path" -d "$body" > /dev/null
+}
+
 gh_output() { if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "$1" >> "$GITHUB_OUTPUT"; fi; }
 gh_env()    { if [ -n "${GITHUB_ENV:-}" ]; then echo "$1" >> "$GITHUB_ENV"; fi; }

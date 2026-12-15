@@ -18,30 +18,28 @@ resource "project_project" "pyapp" {
 
 # DEV and PROD are built in. Custom environments get the project key as prefix (pyapp-QA).
 resource "project_environment" "custom" {
-  for_each    = toset(["QA", "DEPS", "CACHE"])
+  for_each    = toset(["QA", "DEPS", "CACHE", "FROGBOT"])
   name        = each.key
   project_key = project_project.pyapp.key
 }
 
 locals {
   env = {
-    dev   = "DEV"
-    qa    = "${var.project_key}-QA"
-    prod  = "PROD"
-    deps  = "${var.project_key}-DEPS"  # remotes, virtuals and the Helm chart: read-only inputs
-    cache = "${var.project_key}-CACHE" # BuildKit cache: the only overwritable repository
+    dev     = "DEV"
+    qa      = "${var.project_key}-QA"
+    prod    = "PROD"
+    deps    = "${var.project_key}-DEPS"    # remotes, virtuals and the Helm chart: read-only inputs
+    cache   = "${var.project_key}-CACHE"   # BuildKit cache: the only overwritable repository
+    frogbot = "${var.project_key}-FROGBOT" # Frogbot scan results (CycloneDX), written by the PR identities
   }
 }
 
 # Stages & Lifecycle: record of DEV -> QA -> PROD. Promotion itself is done by build promotion.
-resource "platform_lifecycle_stage" "stage" {
-  for_each    = toset(["DEV", "QA"])
-  name        = "${var.project_key}-${each.key}"
-  project_key = project_project.pyapp.key
-  category    = "promote"
-}
-
+# In the platform, every environment is also a stage: project_environment.custom["QA"] already
+# creates the stage pyapp-QA (a separate platform_lifecycle_stage with that name is refused as a
+# duplicate). DEV and PROD are global stages; PROD is the release stage and stays out of the list.
 resource "platform_lifecycle" "pyapp" {
   project_key    = project_project.pyapp.key
-  promote_stages = [for s in ["DEV", "QA"] : platform_lifecycle_stage.stage[s].name]
+  promote_stages = ["DEV", local.env.qa]
+  depends_on     = [project_environment.custom]
 }

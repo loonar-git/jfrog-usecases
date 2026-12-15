@@ -168,7 +168,7 @@ flowchart LR
 - **Papéis por projeto:** Developer lê e publica em DEV; Release Manager promove; Security Manager cuida de políticas e exceções. Esses papéis já vêm prontos no trial.
 - **PROD só por promoção:** ninguém publica direto em QA e PROD; a promoção precisa de permissão de deploy no destino, que só a identidade de promoção tem.
 - **Tags imutáveis:** ligar "Enforce Strict Tag Overwrite" em Packages Settings e não dar permissão Delete/Overwrite nos repositórios de estágio. O `pyapp-docker-cache-local` é a exceção, porque o cache do BuildKit regrava a tag `buildcache` a cada build.
-- **Estágios:** criar DEV, QA e PROD em Stages & Lifecycle, hoje vazio no trial. Eles servem de registro; quem move artefatos é a promoção de build.
+- **Estágios:** ciclo DEV → QA → PROD em Stages & Lifecycle. DEV e PROD são estágios globais; o ambiente customizado `pyapp-QA` já é um estágio. Eles servem de registro; quem move artefatos é a promoção de build.
 - **Xray em tudo:** indexar os repositórios locais, os caches remotos, os builds `pyapp*` e os Release Bundles.
 - **Usuários:** login por SAML ou OAuth e provisionamento por SCIM aparecem só como tela na demo.
 
@@ -179,7 +179,7 @@ flowchart LR
 - Duas variáveis servem à preparação da demo (§10): `xray_block`, que liga as ações que barram (Fail Build e Fail Pull Request) da política de segurança, e `prod_watch_active`, que liga a watch das imagens de PROD.
 - O provider lê `JFROG_URL` e `JFROG_ACCESS_TOKEN` do ambiente. O estado fica local e fora do Git, porque pode guardar dados sensíveis.
 - Fica manual, com passo a passo em `docs/preparacao.md`: verificação do e-mail do trial; "Enforce Strict Tag Overwrite"; chave `pyapp-rb` gerada em Keys Management (a privada não sai da plataforma); estágios, se o provider não cobrir; variáveis e ambientes do GitHub; hospedagem do relay; configuração do MCP Server no Claude Code.
-- Variáveis do repositório GitHub (Settings → Variables, sem segredo): `JF_URL`, `JF_HOST`, `JF_OIDC_PROVIDER`, `PYAPP_CHART_VERSION` (versão do chart em `pyapp-helm-local`) e `PYAPP_BASE_DIGEST` (vazia, exceto na preparação da demo). Ambientes: `qa`, sem aprovação, e `prod`, com revisores do papel Release Manager. Confira se o plano do GitHub permite revisores obrigatórios em repositório privado.
+- Variáveis do repositório GitHub (Settings → Variables, sem segredo): `JF_URL`, `JF_HOST`, `JF_OIDC_PROVIDER`, `PYAPP_CHART_VERSION` (versão do chart em `pyapp-helm-local`) e `PYAPP_BASE_DIGEST` (ausente, exceto na preparação da demo: o GitHub não aceita variável vazia). Ambientes: `qa`, sem aprovação, e `prod`, com revisores do papel Release Manager. Confira se o plano do GitHub permite revisores obrigatórios em repositório privado.
 
 ## 4. Build: boas práticas e otimização
 
@@ -260,7 +260,7 @@ O Xray aplica as mesmas políticas do editor ao cluster, em seis momentos. A JFr
 - ruff (lint e formato) e pytest com cobertura;
 - `ci/check-lock.sh`;
 - Bandit (SAST), gitleaks e Hadolint, com relatórios guardados como artefato do workflow. Use o binário do gitleaks: a `gitleaks-action` pede licença em repositório de organização;
-- `jf audit --project=pyapp` (SCA pelo Xray); a saída SARIF pode ir para a aba Security do GitHub;
+- `jf audit --project=pyapp --requirements-file=requirements-dev.lock` (SCA pelo Xray, a partir do lock; sem o `--requirements-file`, o `jf audit` resolve o `pyproject.toml` e pega as versões mais novas das faixas); a saída SARIF pode ir para a aba Security do GitHub;
 - job **imagem candidata**: gera o wheel, constrói a imagem com `CACHE_EXPORT=0 IMAGE_REV=pr<número> ci/build-image.sh` e roda `jf docker scan --project=pyapp`. Nada é publicado. Se a política barrar, o job falha e o PR mostra a imagem reprovada pelo Xray;
 - Frogbot `scan-pull-request`, que comenta o PR e o reprova pela ação Fail Pull Request.
 
@@ -319,7 +319,7 @@ A promoção de build apaga as evidências presas ao build. Por isso as evidênc
 Roda na fase 2, com confirmação, porque grava no trial. Usa o build `pyapp-check` e o caminho `check/` dos repositórios de DEV e QA.
 
 1. `jf evd create` num arquivo de teste e `jf evd verify` em seguida.
-2. Build de teste com um arquivo em `pyapp-generic-dev-local` e um wheel mínimo em `pyapp-pypi-dev-local`, promovido com `--source-repo` para cada destino de QA. Confere se cada promoção levou só o artefato do seu repositório.
+2. Build de teste com um arquivo em `pyapp-generic-dev-local` e um wheel mínimo em `pyapp-pypi-dev-local`, promovido como faz o `ci/promote.sh`: `jf rt copy --build` para cada destino de QA e status QA gravado no build. Confere se cada cópia levou só o artefato do seu repositório. (Em 14/12/2026, o trial recusou `jf rt build-promote --source-repo` com "Unable to find artifacts of build ... from pyapp-build-info repo".)
 3. `jf release-bundle-create` do build de teste com a chave `pyapp-rb`.
 4. `jf build-scan` do build de teste.
 
@@ -360,7 +360,7 @@ Lógica do workflow:
 4. Baixar o mesmo wheel de `pyapp-pypi-release-local`.
 5. Refazer o lock com `pip-compile --upgrade`, sem mudar as faixas do `pyproject.toml`; com pacote apontado pelo gatilho, usar `--upgrade-package`. Se o lock mudou, rodar os testes do app contra ele.
 6. Construir a candidata com o digest atual de `python:3.13-slim` e o `apt-get upgrade` pelo remote Debian.
-7. Comparar as listas de pacotes das duas imagens: Debian (`dpkg-query`), versão do Python e bibliotecas (`pip freeze --all`). Se forem iguais, encerrar sem versão nova.
+7. Comparar as listas de pacotes das duas imagens: Debian (`dpkg-query`), versão do Python e bibliotecas (`importlib.metadata`, porque a imagem não tem pip). Se forem iguais, encerrar sem versão nova.
 8. Rodar o teste de fumaça: subir o contêiner, esperar `/health` e conferir a imagem em `/version`.
 9. Publicar com `rebuild.reason=dependencias`, depois do `jf docker scan`; subir o lock e a lista de mudanças para o Generic.
 10. Fechar o build info, criar o Release Bundle e disparar a promoção para QA.
@@ -387,7 +387,7 @@ Atenção:
 - Python, uma rota `POST`, sem estado.
 - Valida um segredo compartilhado num cabeçalho, com comparação em tempo constante.
 - Extrai do payload do Xray o pacote, a CVE e o caminho da imagem, de onde sai a versão do app. Capture um payload real antes de escrever o parser, com o próprio relay em modo de registro, sem serviço de terceiros.
-- Chama `POST /repos/{owner}/{repo}/dispatches` com `event_type: xray-violation` e `client_payload` `{app_version, package, cve}`.
+- Chama `POST /repos/{owner}/{repo}/dispatches` com `event_type: xray-violation` e `client_payload` `{app_version, package, cve}`, **um disparo por alerta**: um alerta traz todas as violações da watch (21 no payload real), e o rebuild refaz todas as versões suportadas a cada disparo. `app_version` e `cve` levam listas separadas por vírgula (até 5 CVEs). `package` só vem preenchido quando todas as violações são de um único pacote Python; com Debian, o interpretador ou mais de um pacote, vem vazio e o rebuild atualiza tudo. O Xray pode mandar o mesmo alerta duas vezes: o relay ignora o `alert_id` repetido.
 - Lê segredo compartilhado, token do GitHub (fine-grained, com Contents: write só neste repositório) e `GH_REPO` do ambiente.
 - Responde rápido (202) e registra só dados sem credencial.
 - Testes com o payload capturado, anonimizado.
@@ -399,7 +399,7 @@ A imagem chega ao cluster por promoção, nunca por novo build: o mesmo digest a
 
 1. **Registrar a versão:** `ci/finalize-build.sh` cria o Release Bundle `pyapp` com a versão `X.Y.Z-N`, assinado com `pyapp-rb`.
 2. **Portão:** `ci/promote.sh` roda `jf build-scan` e para se a watch reprovar.
-3. **Promover:** `jf rt build-promote` com `--source-repo`, `--status`, `--copy` e `--project=pyapp`, um par de repositórios por vez (Docker, Generic e PyPI). O status fica no histórico do build. Com `--copy`, DEV guarda todas as imagens, o que o rebuild usa para numerar.
+3. **Promover**, um repositório por vez, sempre por cópia: a imagem com `jf rt docker-promote --copy` da tag; o lock, os relatórios, o SBOM e o wheel com `jf rt copy --build=<build>/<número>`; e o status (QA ou PROD) com a promoção do build sem repositório de destino, que só grava o histórico. O trial recusa `jf rt build-promote --source-repo`, e a promoção sem ele copiaria todos os artefatos do build para um único repositório. Com a cópia, DEV guarda todas as imagens, o que o rebuild usa para numerar.
 4. **Implantar:** o `promote.yml` chama `ci/deploy.sh <ambiente> <tag>`, que lê o digest da tag no repositório do ambiente e roda `helm upgrade --install` com o chart de `pyapp-helm-local`.
 5. **Testar e aprovar:** testes de integração no ambiente. A ida para PROD exige aprovação no ambiente `prod` do GitHub, por quem tem o papel de Release Manager.
 6. **Voltar versão:** o workflow manual `pyapp-deploy` (`deploy.yml`) roda o mesmo `ci/deploy.sh` com a tag anterior, que continua em PROD. Nada é reconstruído nem promovido de novo.
@@ -466,10 +466,10 @@ Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso 
 3. **Portões em modo aviso e rebuild parado:** `terraform apply -var xray_block=false -var prod_watch_active=false` e `gh workflow disable pyapp-image-rebuild`, com confirmação. As políticas continuam gerando violações, mas não barram; a agenda e os merges em `main` não geram imagem nova antes da hora.
 4. **1.4.2-1 em PROD:** gere os dois locks com `--upgrade-package '<biblioteca>==<versão vulnerável>'`, preencha a variável `PYAPP_BASE_DIGEST` do GitHub com o digest antigo e crie a tag `v1.4.2`. O lançamento gera a imagem e promove para QA; promova para PROD.
 5. **1.4.3-1 em QA:** mude só a versão para 1.4.3 no `pyproject.toml`, com os mesmos locks vulneráveis, e crie a tag `v1.4.3`. O lançamento a deixa em QA. Não promova: ela é a promoção barrada do bloco 6.
-6. **Volta ao normal:** esvazie `PYAPP_BASE_DIGEST` e rode `terraform apply -var xray_block=true`. A watch de PROD e o rebuild continuam desligados.
+6. **Volta ao normal:** apague `PYAPP_BASE_DIGEST` e rode `terraform apply -var xray_block=true`. A watch de PROD e o rebuild continuam desligados.
 7. **1.5.0 pronta para o bloco 3:** em `main`, faça uma mudança visível no app, mude a versão para 1.5.0, refaça os locks com `--upgrade` (sem a versão vulnerável) e inclua 1.5.0 em `config/supported-versions.json`. Abra um PR: o job de imagem candidata confirma que ela passa no Xray. Faça o merge sem criar a tag; a tag `v1.5.0` sai ao vivo no bloco 3.
 8. **PR vulnerável:** num branch a partir de `main`, troque a biblioteca pela versão vulnerável nos dois locks e abra o PR. Com o bloqueio ligado, o Frogbot reprova o PR e o job de imagem candidata falha. Deixe o PR aberto, sem merge; na demo, rode os jobs de novo para mostrar ao vivo.
-9. **Na demo, bloco 7:** reative o rebuild (`gh workflow enable pyapp-image-rebuild`), ligue a watch `pyapp-prod` e aplique-a ao conteúdo existente (confira no trial a opção "Apply on existing content" ou a API equivalente). A violação dispara o webhook, o relay e o rebuild, que gera `1.4.2-2`; a 1.5.0, em dia, não ganha imagem nova. Reserva: disparo manual do `pyapp-image-rebuild`.
+9. **Na demo, bloco 7:** reative o rebuild (`gh api -X PUT 'repos/{owner}/{repo}/actions/workflows/rebuild.yml/enable'`; num fork, `gh workflow enable <nome>` não acha workflow no estado `disabled_fork`), ligue a watch `pyapp-prod` e aplique-a ao conteúdo existente (confira no trial a opção "Apply on existing content" ou a API equivalente). A violação dispara o webhook, o relay e o rebuild, que gera `1.4.2-2`; a 1.5.0, em dia, não ganha imagem nova. Reserva: disparo manual do `pyapp-image-rebuild`.
 
 Registre em `docs/preparacao.md` cada passo, os valores escolhidos e a data.
 
@@ -571,10 +571,23 @@ RUN --mount=type=secret,id=pipconf,target=/etc/pip.conf \
     /opt/venv/bin/pip install --require-hashes --no-deps -r /tmp/requirements.lock
 # Wheel do app: gerado no lançamento ou baixado do Artifactory no rebuild
 COPY dist/*.whl /tmp/
-RUN /opt/venv/bin/pip install --no-cache-dir --no-deps --no-index /tmp/*.whl
+# O pip sai do venv: o app não precisa dele, e as bibliotecas que ele embute têm CVEs
+RUN /opt/venv/bin/pip install --no-cache-dir --no-deps --no-index /tmp/*.whl && \
+    /opt/venv/bin/python -m pip uninstall -y pip
 
-# Imagem final: sem ferramentas de build e sem root
-FROM base AS runtime
+# Sistema de arquivos final: base sem o pip do sistema e sem o wheel do pip do ensurepip
+# (o scanner lê os dois), mais o usuário e o venv
+FROM base AS rootfs
+RUN python -m pip uninstall -y pip && \
+    rm -f /usr/local/lib/python3.13/ensurepip/_bundled/*.whl && \
+    useradd --system --uid 10001 --no-create-home app
+COPY --from=deps /opt/venv /opt/venv
+
+# Imagem final: sem ferramentas de build e sem root. Uma camada só, porque o scanner lê
+# todas as camadas: um arquivo apagado numa camada posterior continuaria presente
+FROM scratch AS runtime
+# hadolint ignore=DL3067
+COPY --from=rootfs / /
 ARG APP_VERSION
 ARG IMAGE_REV
 ARG VCS_REF
@@ -584,9 +597,9 @@ LABEL org.opencontainers.image.title="pyapp" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.base.name="python:3.13-slim" \
       org.opencontainers.image.base.digest="${BASE_DIGEST}"
-RUN useradd --system --uid 10001 --no-create-home app
-COPY --from=deps /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:${PATH}" \
+# scratch não tem ambiente: PATH e LANG repetem os da python:3.13-slim
+ENV PATH="/opt/venv/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    LANG=C.UTF-8 \
     PYTHONUNBUFFERED=1 \
     PYAPP_IMAGE_VERSION="${APP_VERSION}-${IMAGE_REV}"
 USER 10001
@@ -658,9 +671,9 @@ jobs:
       - name: Wheel, lock e relatórios, só com a imagem aprovada
         run: |
           D="pyapp-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
-          jf rt upload "dist/*.whl" "pyapp-pypi-dev-local/pyapp/${APP_VERSION}/"
+          jf rt upload "dist/*.whl" "pyapp-pypi-dev-local/pyapp/${APP_VERSION}/" --flat
           jf rt upload requirements.lock "$D/"
-          jf rt upload "reports/*" "$D/reports/"
+          jf rt upload "reports/*" "$D/reports/" --flat
       - id: final
         name: Build info, varredura e Release Bundle
         run: ./ci/finalize-build.sh
@@ -832,9 +845,15 @@ unset PIP_INDEX_URL
 ./ci/build-image.sh "$CAND"
 
 # 5. Algum pacote mudou? Compara Debian, Python e bibliotecas dentro das duas imagens
+# A imagem não tem pip: a lista do Python vem do importlib.metadata
+PY_LIST='import importlib.metadata as m, platform
+print("Python", platform.python_version())
+for d in m.distributions(): print(f"{d.name}=={d.version}")'
 pacotes() {
-  docker run --rm --entrypoint sh "$1" -c \
-    "dpkg-query -W -f='\${Package}=\${Version}\n'; python --version; pip freeze --all" | sort
+  {
+    docker run --rm --entrypoint dpkg-query "$1" -W -f='${Package}=${Version}\n'
+    docker run --rm --entrypoint python "$1" -c "$PY_LIST"
+  } | sort
 }
 docker pull -q "$REF" > /dev/null
 pacotes "$REF" > pacotes-ref.txt
@@ -971,6 +990,8 @@ items.find({
 ```
 
 ### G. Promoção: `ci/promote.sh` e `.github/workflows/promote.yml`
+
+O modelo abaixo é o original, com `jf rt build-promote --source-repo`, que o trial recusou. A versão em uso está em `ci/promote.sh`: `docker-promote` da imagem, `jf rt copy --build` dos arquivos e status gravado sem repositório de destino.
 
 ```bash
 #!/usr/bin/env bash

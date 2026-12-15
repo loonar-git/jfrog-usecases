@@ -14,6 +14,11 @@ def image_version() -> str:
     return os.environ.get("PYAPP_IMAGE_VERSION") or "dev"
 
 
+def build_date() -> str:
+    """UTC date and time of the image build, set by the Dockerfile; "dev" outside an image."""
+    return os.environ.get("PYAPP_BUILD_DATE") or "dev"
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -21,4 +26,4 @@ def health() -> dict[str, str]:
 
 @app.get("/version")
 def version() -> dict[str, str]:
-    return {"app": __version__, "image": image_version()}
+    return {"app": __version__, "image": image_version(), "built": build_date()}

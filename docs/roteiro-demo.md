@@ -45,7 +45,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 
 **Mensagem:** o mesmo critério de segurança vale do pull request à produção.
 
-- Pull request aberto com biblioteca vulnerável: o Frogbot comenta e reprova; o job de imagem candidata constrói a imagem do PR, sem publicar, e o Xray a reprova. Rodar os jobs de novo ao vivo.
+- Pull request aberto com biblioteca vulnerável: a análise do Xray (`jf audit`) reprova o PR e mostra os alertas na aba Security; o job de imagem candidata constrói a imagem do PR, sem publicar, e o Xray a reprova. Rodar os jobs de novo ao vivo.
 - O mesmo portão no lançamento: a varredura roda antes do push, e nada é publicado se a política barrar.
 - Pacote malicioso detectado na imagem de exemplo do trial.
 - Exportação do SBOM da imagem em CycloneDX ou SPDX.
