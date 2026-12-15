@@ -4,10 +4,11 @@ Este guia acompanha os slides do **Guia de demonstração da Plataforma JFrog**,
 
 A ordem é sempre a mesma:
 
-1. Crie o seu repositório e escolha a sua chave de projeto (seção "Antes de começar").
-2. Isole a sua sessão e prepare o ambiente com o [docs/preparacao.md](preparacao.md).
-3. Antes de cada apresentação, rode a "Conferência antes de apresentar".
-4. Siga os blocos 1 a 9.
+1. Prepare a sua máquina com o [docs/preparar-maquina.md](preparar-maquina.md): Windows com WSL 2 ou Linux, Docker, VS Code e as ferramentas do projeto.
+2. Crie o seu repositório e escolha a sua chave de projeto (seção "Antes de começar").
+3. Isole a sua sessão e prepare o ambiente com o [docs/preparacao.md](preparacao.md).
+4. Antes de cada apresentação, rode a "Conferência antes de apresentar".
+5. Siga os blocos 1 a 9.
 
 Nos exemplos, `<dono>/<repo>` é o seu repositório, por exemplo `<org>/jfrog-usecases-ana`, `$P` é a sua chave de projeto JFrog, por exemplo `ana`, e `$JF_HOST` é o endereço do seu Artifactory, por exemplo `exemplo.jfrog.io`.
 
@@ -52,7 +53,7 @@ O GitHub aceita **um só fork** de um repositório por conta ou organização. O
 
 ### Passo a passo
 
-1. **Escolha a chave e confira que está livre** (só lê). A JFrog CLI precisa estar autenticada na instância (`jf login`, preparação, seção 1):
+1. **Escolha a chave e confira que está livre** (só lê). A máquina precisa estar pronta, com `gh` e `jf` autenticados ([docs/preparar-maquina.md](preparar-maquina.md), seção C):
 
    ```bash
    P=ana                                                         # a sua chave
@@ -74,6 +75,7 @@ O GitHub aceita **um só fork** de um repositório por conta ou organização. O
    gh repo create "$REPO" --public --source=. --remote=origin   # --private: veja os revisores acima
    gh api -X PUT "repos/$REPO/actions/permissions" -F enabled=false
    git push -u origin main                                       # só o main, sem tags
+   pre-commit install                                            # lint e gitleaks antes de cada commit
    gh api -X PUT "repos/$REPO/actions/permissions" -F enabled=true
    ```
 
@@ -111,6 +113,7 @@ P=ana                                         # a sua chave, conferida como no p
 REPO=<sua conta>/jfrog-usecases
 gh repo fork loonar-git/jfrog-usecases --clone --default-branch-only   # (muda o ambiente)
 cd jfrog-usecases                             # origin = o seu fork; upstream = o original
+pre-commit install
 ```
 
 O GitHub deixa os workflows de um fork desligados. Na aba Actions do fork, clique em "I understand my workflows, go ahead and enable them" e siga os passos 3 a 5 acima.

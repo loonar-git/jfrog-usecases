@@ -76,7 +76,7 @@ Para ter o app visível ao vivo, troque o kind do job por um cluster persistente
 
 ## Como preparar o seu ambiente
 
-1. **Instale as ferramentas** (seção abaixo).
+1. **Prepare a sua máquina** com o [docs/preparar-maquina.md](docs/preparar-maquina.md): Windows com WSL 2, Ubuntu, VS Code e Docker, ou Ubuntu e Debian com Docker Engine. Ele instala as ferramentas da seção abaixo e confere tudo.
 2. **Crie o seu repositório e siga a demonstração** pelo [docs/demo.md](docs/demo.md). Ele começa pela criação do repositório e da sua chave de projeto, leva você ao [docs/preparacao.md](docs/preparacao.md) para montar o ambiente e depois traz os comandos e arquivos de cada bloco da apresentação.
 
 Você vai precisar de:
@@ -104,7 +104,7 @@ A chave entra em cinco valores, nenhum em arquivo versionado: `JFROG_CLI_BUILD_P
 | pre-commit | Lint e busca de segredos antes de cada commit |
 | ShellCheck, jq, uv | Lint dos scripts, JSON e ambientes Python |
 
-O script `scripts/install-prerequisites.sh` instala o que falta no Ubuntu ou Debian, nativo ou no WSL. Ele pula o que já existe, usa só instaladores oficiais e pede `sudo` para apt e `/usr/local/bin`. O Docker fica de fora: no WSL, use o Docker Desktop com a integração WSL ativa.
+O script `scripts/install-prerequisites.sh` instala o que falta no Ubuntu ou Debian, nativo ou no WSL. Ele pula o que já existe, usa só instaladores oficiais e pede `sudo` para apt e `/usr/local/bin`. O Docker fica de fora: instale-o antes, como mostra o [docs/preparar-maquina.md](docs/preparar-maquina.md).
 
 ```bash
 scripts/install-prerequisites.sh --check     # só lista o que falta
@@ -159,6 +159,7 @@ docs/                       guias da demonstração
 
 | Documento | Para quê |
 | --- | --- |
+| [docs/preparar-maquina.md](docs/preparar-maquina.md) | Preparar a máquina Windows (WSL 2) ou Linux antes do exercício |
 | [docs/demo.md](docs/demo.md) | Fork do projeto e comandos e arquivos de cada bloco da apresentação |
 | [docs/preparacao.md](docs/preparacao.md) | Montar o ambiente no seu fork e no seu trial, depois do fork |
 | [docs/consultas.md](docs/consultas.md) | Consultas de rastreio (AQL) sobre as imagens |

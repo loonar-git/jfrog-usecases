@@ -97,7 +97,7 @@ Sem esse passo, o próximo `apply` tenta destruir o recurso, com efeito incerto 
 
 1. Peça à JFrog um trial Enterprise X e verifique o e-mail da conta. O Launcher pede isso "para liberar acesso total" e, sem ele, recursos podem falhar sem explicação.
 2. Confira a validade do trial. Se ele vencer antes da data em que você vai usar o ambiente, peça extensão à JFrog ou recrie o ambiente com o Terraform num trial novo.
-3. Instale as ferramentas: `scripts/install-prerequisites.sh` (Ubuntu ou Debian, nativo ou WSL; veja o `README.md`).
+3. Prepare a máquina com o [docs/preparar-maquina.md](preparar-maquina.md): WSL 2 no Windows ou Linux, Docker, VS Code e as ferramentas, instaladas por `scripts/install-prerequisites.sh`.
 4. Crie o `.env` a partir de `config/env.example`, com a sua chave e o seu repositório (seção 0.1), e rode `jf login`.
 
 ## 2. Plataforma como código
