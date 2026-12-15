@@ -46,7 +46,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 **Mensagem:** o mesmo critério de segurança vale do pull request à produção.
 
 - Pull request aberto com biblioteca vulnerável: a análise do Xray (`jf audit`) reprova o PR e mostra os alertas na aba Security; o job de imagem candidata constrói a imagem do PR, sem publicar, e o Xray a reprova. Rodar os jobs de novo ao vivo.
-- O mesmo portão no lançamento: a varredura roda antes do push, e nada é publicado se a política barrar.
+- O mesmo gate no lançamento: a varredura roda antes do push, e nada é publicado se a política barrar.
 - Pacote malicioso detectado na imagem de exemplo do trial.
 - Exportação do SBOM da imagem em CycloneDX ou SPDX.
 - SAST, segredos e lint do Dockerfile com ferramentas abertas (Bandit, gitleaks, Hadolint), com relatórios guardados junto do build.
@@ -77,7 +77,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - Ligar a watch de PROD: o Xray encontra a CVE na `1.4.2-1`.
 - O webhook dispara o rebuild, que gera `1.4.2-2` só se algum pacote mudou.
 - Comparar pacotes (`mudancas.txt`, publicado ao lado do lock) e SBOM das duas imagens; mostrar menos vulnerabilidades na `1.4.2-2`.
-- A nova versão passa pelos mesmos portões e é promovida para QA.
+- A nova versão passa pelos mesmos gates e é promovida para QA.
 - Telas: Watch Violations, Threat Hub, Builds.
 
 ## Bloco 8. Operação e IA (5 min)
@@ -95,7 +95,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 
 - Advanced Security: análise de alcance, SAST e segredos da própria JFrog; menos rebuilds desnecessários.
 - Curation: bloqueio de pacote de risco na entrada.
-- AppTrust: portões por estágio e evidência contínua.
+- AppTrust: gates por estágio e evidência contínua.
 - Runtime: confirmação do que roda no cluster.
 
 ## Plano de contingência

@@ -27,9 +27,9 @@ O projeto leva um app Python do commit ao deploy dentro da Plataforma JFrog, com
 O que o projeto precisa demonstrar:
 
 - **Build confiável e rápido:** dependências entram só pelo Artifactory, com cache de PyPI, Docker Hub e Debian. O build info liga commit, dependências e artefatos por checksum.
-- **Segurança em quatro portões:** o Xray barra pull request, build, download e promoção quando acha CVE grave com correção, pacote malicioso ou licença proibida.
+- **Segurança em quatro gates:** o Xray barra pull request, build, download e promoção quando acha CVE grave com correção, pacote malicioso ou licença proibida.
 - **Cadeia de fornecimento atestada:** SBOM em SPDX ou CycloneDX acompanha cada imagem, e o Release Bundle assinado registra cada versão. A evidência assinada entra se o teste no trial passar.
-- **Rebuild automático:** um CVE novo no Debian ou numa biblioteca Python gera a próxima versão da imagem, que passa pelos mesmos portões.
+- **Rebuild automático:** um CVE novo no Debian ou numa biblioteca Python gera a próxima versão da imagem, que passa pelos mesmos gates.
 - **Implantação controlada:** a imagem sobe de DEV para QA e PROD por promoção de build, e o deploy usa o digest aprovado.
 
 Limites: o trial vale até 24/12/2026 e é do plano Enterprise X. Advanced Security, Curation, Catalog, Runtime, AppTrust, AI Catalog e Connect aparecem bloqueados e entram só como caminho de evolução. A promoção de Release Bundle entre estágios acabou em 31/07/2026; o projeto usa o bundle só como registro assinado e promove por build. O sucessor é o AppTrust.
@@ -84,7 +84,7 @@ A instância de avaliação mostra a assinatura "Enterprise X Trial", com 1 site
 | --- | --- | --- |
 | Artifactory | Repositórios local, remote e virtual; 42 tipos de pacote, entre eles PyPI, Docker, OCI, Debian, Helm e Generic; Set Me Up e Pre-Built Setup | Cache de PyPI, Docker Hub e Debian; publicação de wheel, lock e imagem |
 | Build e release | Build info, webhooks, REST API, AQL, OneModel GraphQL, Release Lifecycle (Release Bundles v2), Stages & Lifecycle e aba Evidence | Rastreio do build, Release Bundle como registro assinado e evidências |
-| Xray | SCA de binários e contêineres, licenças, pacotes maliciosos, base de vulnerabilidades enriquecida pela JFrog, SBOM em SPDX e CycloneDX, políticas e watches, Ignore Rules, relatórios, On-Demand Scanning, Frogbot, Impact Search e Threat Hub | Portões de PR, build, download e promoção; gatilho do rebuild |
+| Xray | SCA de binários e contêineres, licenças, pacotes maliciosos, base de vulnerabilidades enriquecida pela JFrog, SBOM em SPDX e CycloneDX, políticas e watches, Ignore Rules, relatórios, On-Demand Scanning, Frogbot, Impact Search e Threat Hub | gates de PR, build, download e promoção; gatilho do rebuild |
 | Identidade e acesso | Projects, papéis globais, permissões, tokens, SSO (SAML, OAuth e Crowd), SCIM, LDAP, integrações OIDC e GitHub App, Keys Management e conector HashiCorp Vault | CI sem token fixo e chaves de assinatura |
 | Operação | Cleanup Policies, Log Analytics com Sumo Logic, monitor de storage, MCP Server, JFrog Agent Plugin e assistente Ask AI | Retenção de imagens e consultas por IA |
 | Multi-site | Modos Federation e Replication na configuração do repositório | Só mostrar a tela, porque o trial tem 1 site |
@@ -329,7 +329,7 @@ O resultado de cada passo vai para `docs/progresso.md`. Se o passo 1 falhar, ado
 
 ## 7. Rebuild automático da imagem
 
-Uma rotina gera `pyapp:X.Y.Z-(N+1)` só quando o conteúdo da imagem muda e a nova versão passa nos testes e nas políticas do Xray. O wheel e o código não mudam: o Xray avisa, o CI decide e a promoção passa pelos mesmos portões do lançamento. Modelos nos anexos D e E.
+Uma rotina gera `pyapp:X.Y.Z-(N+1)` só quando o conteúdo da imagem muda e a nova versão passa nos testes e nas políticas do Xray. O wheel e o código não mudam: o Xray avisa, o CI decide e a promoção passa pelos mesmos gates do lançamento. Modelos nos anexos D e E.
 
 ```mermaid
 flowchart TD
@@ -344,7 +344,7 @@ flowchart TD
   teste --> d2{"Passou?"}
   d2 -->|não| fim2["Falha visível, nada publicado"]
   d2 -->|sim| pub["Publica X.Y.Z-N+1,<br/>build info e Release Bundle"]
-  pub --> prom["Promoção para QA<br/>pelos mesmos portões"]
+  pub --> prom["Promoção para QA<br/>pelos mesmos gates"]
 ```
 
 Gatilhos:
@@ -397,10 +397,10 @@ Atenção:
 
 ## 8. Promoção e implantação
 
-A imagem chega ao cluster por promoção, nunca por novo build: o mesmo digest aprovado em DEV vai para QA e PROD. A JFrog encerrou em 31/07/2026 a promoção de Release Bundle v2 entre estágios; criar o bundle e anexar propriedades e evidências continua possível. Por isso o projeto cria o Release Bundle como registro assinado e promove por build, com o Xray como portão. Modelos nos anexos G e H.
+A imagem chega ao cluster por promoção, nunca por novo build: o mesmo digest aprovado em DEV vai para QA e PROD. A JFrog encerrou em 31/07/2026 a promoção de Release Bundle v2 entre estágios; criar o bundle e anexar propriedades e evidências continua possível. Por isso o projeto cria o Release Bundle como registro assinado e promove por build, com o Xray como gate. Modelos nos anexos G e H.
 
 1. **Registrar a versão:** `ci/finalize-build.sh` cria o Release Bundle `pyapp` com a versão `X.Y.Z-N`, assinado com `pyapp-rb`.
-2. **Portão:** `ci/promote.sh` roda `jf build-scan` e para se a watch reprovar.
+2. **gate:** `ci/promote.sh` roda `jf build-scan` e para se a watch reprovar.
 3. **Promover**, um repositório por vez, sempre por cópia: a imagem com `jf rt docker-promote --copy` da tag; o lock, os relatórios, o SBOM e o wheel com `jf rt copy --build=<build>/<número>`; e o status (QA ou PROD) com a promoção do build sem repositório de destino, que só grava o histórico. O trial recusa `jf rt build-promote --source-repo`, e a promoção sem ele copiaria todos os artefatos do build para um único repositório. Com a cópia, DEV guarda todas as imagens, o que o rebuild usa para numerar.
 4. **Implantar:** o `promote.yml` chama `ci/deploy.sh <ambiente> <tag>`, que lê o digest da tag no repositório do ambiente e roda `helm upgrade --install` com o chart de `pyapp-helm-local`.
 5. **Testar e aprovar:** testes de integração no ambiente. A ida para PROD exige aprovação no ambiente `prod` do GitHub, por quem tem o papel de Release Manager.
@@ -408,7 +408,7 @@ A imagem chega ao cluster por promoção, nunca por novo build: o mesmo digest a
 
 O `promote.yml` aceita `workflow_call` (o lançamento chama para QA) e `workflow_dispatch` (QA manual e PROD). O rebuild dispara o mesmo workflow para QA com `gh workflow run`.
 
-| Portão | Quem libera | Critério |
+| gate | Quem libera | Critério |
 | --- | --- | --- |
 | DEV → QA | Workflow, sem intervenção | Testes verdes e `jf build-scan` sem violação |
 | QA → PROD | Release Manager, no ambiente `prod` do GitHub | Testes de QA verdes, aprovação registrada e `jf build-scan` sem violação |
@@ -433,7 +433,7 @@ Pergunte antes de escrever o passo de deploy. Opções:
 | Cluster gerenciado | Mais próximo de produção | Credencial da nuvem, de preferência por OIDC |
 | Docker Compose numa VM | Simples | Sem Kubernetes |
 
-Webhooks de build avisam Slack ou Teams a cada promoção, se o cliente quiser. O AppTrust, sucessor do Release Lifecycle, devolve à plataforma os portões por estágio; no trial ele aparece bloqueado.
+Webhooks de build avisam Slack ou Teams a cada promoção, se o cliente quiser. O AppTrust, sucessor do Release Lifecycle, devolve à plataforma os gates por estágio; no trial ele aparece bloqueado.
 
 ## 9. Operação, governança e IA
 
@@ -461,11 +461,11 @@ O roteiro precisa de quatro cenas prontas antes da demo:
 | Promoção barrada | 6 | `1.4.3-1` em QA, com violação |
 | Rebuild automático | 7 | `1.4.2-1` em PROD, com base antiga e biblioteca vulnerável |
 
-Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso a preparação desliga o bloqueio de forma explícita e registrada, cria essas versões e religa o bloqueio antes da demo.
+Com o bloqueio ligado, os gates barrariam as versões vulneráveis. Por isso a preparação desliga o bloqueio de forma explícita e registrada, cria essas versões e religa o bloqueio antes da demo.
 
 1. **Biblioteca:** rode `jf audit` com versões antigas do urllib3 (ou de outra dependência do app) e escolha uma com CVE de severidade High ou maior e versão de correção dentro das faixas do `pyproject.toml`.
 2. **Base antiga:** escolha o digest de uma tag de patch antiga da mesma linha, como `python:3.13.<patch antigo>-slim`, puxada por `pyapp-docker`.
-3. **Portões em modo aviso e rebuild parado:** `terraform apply -var xray_block=false -var prod_watch_active=false` e `gh workflow disable pyapp-image-rebuild`, com confirmação. As políticas continuam gerando violações, mas não barram; a agenda e os merges em `main` não geram imagem nova antes da hora.
+3. **gates em modo aviso e rebuild parado:** `terraform apply -var xray_block=false -var prod_watch_active=false` e `gh workflow disable pyapp-image-rebuild`, com confirmação. As políticas continuam gerando violações, mas não barram; a agenda e os merges em `main` não geram imagem nova antes da hora.
 4. **1.4.2-1 em PROD:** gere os dois locks com `--upgrade-package '<biblioteca>==<versão vulnerável>'`, preencha a variável `PYAPP_BASE_DIGEST` do GitHub com o digest antigo e crie a tag `v1.4.2`. O lançamento gera a imagem e promove para QA; promova para PROD.
 5. **1.4.3-1 em QA:** mude só a versão para 1.4.3 no `pyproject.toml`, com os mesmos locks vulneráveis, e crie a tag `v1.4.3`. O lançamento a deixa em QA. Não promova: ela é a promoção barrada do bloco 6.
 6. **Volta ao normal:** apague `PYAPP_BASE_DIGEST` e rode `terraform apply -var xray_block=true`. A watch de PROD e o rebuild continuam desligados.
@@ -534,7 +534,7 @@ Os recursos bloqueados completam o mesmo fluxo e entram como próximo passo, nun
 | --- | --- | --- |
 | Advanced Security | Análise de alcance para tratar só CVE que o app usa; SAST, segredos e IaC no código e na imagem; políticas passam a ignorar CVE não aplicável, o que corta rebuilds desnecessários | Add-on para Enterprise X e Enterprise+ |
 | Curation e Catalog | Bloqueio de pacote de risco na entrada dos remotes e entrega da versão aprovada; substitui o bloqueio de download do Xray, em descontinuação | Add-on para Enterprise X e Enterprise+ |
-| AppTrust | Sucessor do Release Lifecycle, que parou de promover entre estágios em 31/07/2026; traz aplicações, portões por estágio e evidência contínua | Add-on só para Enterprise+ |
+| AppTrust | Sucessor do Release Lifecycle, que parou de promover entre estágios em 31/07/2026; traz aplicações, gates por estágio e evidência contínua | Add-on só para Enterprise+ |
 | Evidência assinada | Atestação de testes, varreduras e aprovações presa ao build e ao Release Bundle | Documentada como Enterprise+ |
 | Runtime | Confirma que o cluster roda a imagem aprovada e prioriza o rebuild pela CVE carregada em memória | Integrity: add-on para Enterprise X e Enterprise+; Impact: só Enterprise+ |
 | Distribution e Edge | Leva o Release Bundle a sites remotos ou isolados | Enterprise+ |
@@ -762,7 +762,7 @@ jf docker buildx build --load --provenance=false -t "$IMG" \
 # Precisa de APP_VERSION, IMAGE_REV e .base_digest; REBUILD_REASON e VCS_REF são opcionais.
 set -euo pipefail
 IMG="$1"; TAG="${IMG##*:}"
-jf docker scan "$IMG" --project=pyapp        # portão: para aqui se a política bloquear
+jf docker scan "$IMG" --project=pyapp        # gate: para aqui se a política bloquear
 jf docker push "$IMG"
 M="pyapp-docker-dev-local/pyapp/${TAG}/manifest.json"
 jf rt search "$M" | jq -e 'length == 1' > /dev/null \
@@ -789,7 +789,7 @@ B="$JFROG_CLI_BUILD_NAME"; N="$JFROG_CLI_BUILD_NUMBER"
 jf rt build-collect-env "$B" "$N"
 jf rt build-add-git "$B" "$N"
 jf rt build-publish "$B" "$N" --project=pyapp
-jf build-scan "$B" "$N" --project=pyapp      # portão: para aqui se a watch reprovar
+jf build-scan "$B" "$N" --project=pyapp      # gate: para aqui se a watch reprovar
 spec=$(mktemp); trap 'rm -f "$spec"' EXIT
 printf '{"files":[{"build":"%s/%s","project":"pyapp"}]}\n' "$B" "$N" > "$spec"
 jf release-bundle-create pyapp "${APP_VERSION}-${IMAGE_REV}" \
@@ -997,7 +997,7 @@ O modelo abaixo é o original, com `jf rt build-promote --source-repo`, que o tr
 
 ```bash
 #!/usr/bin/env bash
-# ci/promote.sh <build> <número> <qa|prod> — portão do Xray e promoção por repositório
+# ci/promote.sh <build> <número> <qa|prod> — gate do Xray e promoção por repositório
 # Devolve a tag da imagem promovida (saída "tag" no GitHub Actions), para o deploy.
 set -euo pipefail
 B="$1"; N="$2"; ALVO="$3"
@@ -1006,7 +1006,7 @@ case "$ALVO" in
   prod) DE=qa;  PARA=prod; PYPI_DE=pyapp-pypi-qa-local;  PYPI_PARA=pyapp-pypi-release-local; STATUS=PROD ;;
   *) echo "Alvo inválido: $ALVO (use qa ou prod)" >&2; exit 1 ;;
 esac
-jf build-scan "$B" "$N" --project=pyapp      # portão: para aqui se a watch reprovar
+jf build-scan "$B" "$N" --project=pyapp      # gate: para aqui se a watch reprovar
 pares=("pyapp-docker-${DE}-local:pyapp-docker-${PARA}-local"
        "pyapp-generic-${DE}-local:pyapp-generic-${PARA}-local")
 # O build de rebuild não tem wheel: só promove PyPI se o build tiver artefato nesse repositório
@@ -1077,7 +1077,7 @@ jobs:
           username: ${{ steps.jf.outputs.oidc-user }}
           password: ${{ steps.jf.outputs.oidc-token }}
       - id: promo
-        name: Portão do Xray e promoção
+        name: gate do Xray e promoção
         env:
           B: ${{ inputs.build_name }}
           N: ${{ inputs.build_number }}

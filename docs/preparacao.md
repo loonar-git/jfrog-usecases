@@ -133,7 +133,7 @@ O provider não deixa combinar idade com `keep_last_n_versions`. As políticas u
 | --- | --- | --- |
 | Enforce Strict Tag Overwrite | Administration → Artifactory Settings → Packages Settings, seção "Docker, OCI, HelmOCI" | Liga a imutabilidade de tags. O `${P}-docker-cache-local` continua regravável pelo papel `ci-cache`. |
 | Chave `pyapp-rb` | Administration → Keys Management | Par de chaves para assinar o Release Bundle. Se precisar gerar o par na sua máquina para enviar, gere numa pasta temporária fora do repositório e apague a chave privada logo depois do envio (`shred -u`). Ela nunca entra no Git. |
-| Frogbot | Documentação do Frogbot v3 | O Terraform cria o `${P}-frogbot`, indexado e com Deploy para o PR. Mesmo assim, o trial responde 403 ao envio dos resultados do Frogbot: a partir da 3.7 ele pede token com Xray Admin e Catalog Admin, e o Catalog está bloqueado no trial. Por isso o passo do Frogbot nos workflows tem `continue-on-error` e só deixa um aviso; os portões do PR são o `jf audit` e o `candidate-image`. |
+| Frogbot | Documentação do Frogbot v3 | O Terraform cria o `${P}-frogbot`, indexado e com Deploy para o PR. Mesmo assim, o trial responde 403 ao envio dos resultados do Frogbot: a partir da 3.7 ele pede token com Xray Admin e Catalog Admin, e o Catalog está bloqueado no trial. Por isso o passo do Frogbot nos workflows tem `continue-on-error` e só deixa um aviso; os gates do PR são o `jf audit` e o `candidate-image`. |
 | Claims do token OIDC | GitHub Actions | Veja a seção 4 antes de confiar nos mapeamentos. |
 | Chart Helm em `${P}-helm-local` | Máquina local, com `.env` e token de quem publica | Seção 5. O CI não publica o chart. |
 | Variáveis e ambientes do GitHub | GitHub | Seção 5. |
@@ -278,7 +278,7 @@ A demonstração precisa de quatro cenas prontas antes de começar:
 | Promoção barrada | 6 | `1.4.3-1` em QA, com violação |
 | Rebuild automático | 7 | `1.4.2-1` em PROD, com base antiga e biblioteca vulnerável |
 
-Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso o bloqueio é desligado e religado de forma explícita e registrada. **Cada comando que muda o trial, o GitHub ou o Git remoto (`terraform apply`, `gh`, `git push`, tag, workflow) pede confirmação de quem executa.** Registre na seção 10 cada passo, os valores escolhidos e a data.
+Com o bloqueio ligado, os gates barrariam as versões vulneráveis. Por isso o bloqueio é desligado e religado de forma explícita e registrada. **Cada comando que muda o trial, o GitHub ou o Git remoto (`terraform apply`, `gh`, `git push`, tag, workflow) pede confirmação de quem executa.** Registre na seção 10 cada passo, os valores escolhidos e a data.
 
 1. **Biblioteca:** rode `jf audit --project=$P --requirements-file=requirements-dev.lock` com versões antigas do urllib3 (ou de outra dependência do app) e escolha uma com CVE High ou maior e versão de correção dentro das faixas do `pyproject.toml`.
 2. **Base antiga:** escolha o digest de uma tag de patch antiga da mesma linha, como `python:3.13.<patch antigo>-slim`, puxada por `${P}-docker`:
@@ -287,7 +287,7 @@ Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso 
    docker buildx imagetools inspect <JF_HOST>/${P}-docker/python:3.13.<patch>-slim
    ```
 
-3. **Portões em modo aviso e rebuild parado** (com confirmação; o `pyapp-image-rebuild` já está desligado desde a criação do repositório, confira com `gh workflow list --all`). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
+3. **gates em modo aviso e rebuild parado** (com confirmação; o `pyapp-image-rebuild` já está desligado desde a criação do repositório, confira com `gh workflow list --all`). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
 
    ```bash
    terraform -chdir=platform/terraform apply -var xray_block=false -var prod_watch_active=false
@@ -381,7 +381,7 @@ Resultados da preparação completa feita em 14 e 15/12/2026, num trial Enterpri
 | `check-trial.sh` | Passo 1 (evidência) falhou: "evidence deployment requires an Enterprise+ license". Passos 2 (promoção por cópia e status), 3 (Release Bundle assinado) e 4 (build-scan) passaram |
 | Biblioteca vulnerável (8.1) | `urllib3==2.5.0`: CVE-2025-66418, CVE-2025-66471 e CVE-2026-21441, High, com correção dentro da faixa. O `requests` aceita `urllib3>=1.26,<3` |
 | Base antiga (8.2) | `python:3.13.7-slim` (trixie, a mesma linha Debian da atual). Ela traz também CVEs do próprio Python 3.13.7, que o rebuild corrige ao trocar a base |
-| Portão com o bloqueio ligado (8.6) | `jf build-scan` do build da `v1.4.3` acha violações (urllib3 2.5.0 entre elas) e falha com código 3. No modo aviso, a mesma varredura diz "No violations found": ela só mostra violações de regra com ação |
+| gate com o bloqueio ligado (8.6) | `jf build-scan` do build da `v1.4.3` acha violações (urllib3 2.5.0 entre elas) e falha com código 3. No modo aviso, a mesma varredura diz "No violations found": ela só mostra violações de regra com ação |
 | PR vulnerável (8.8) | `checks` (`jf audit`) e `candidate-image` reprovados, cada um com 10 violações do urllib3 2.5.0, e alertas na aba Security |
 | Payload do webhook (7) | Um alerta com todas as violações da watch (21 na `1.4.3-1`), enviado duas vezes. O relay faz um disparo por alerta e ignora o repetido |
 

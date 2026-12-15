@@ -140,7 +140,7 @@ grep '^version' pyproject.toml                                                  
 git ls-remote --tags origin 'v1.5.0'                                               # nada
 gh pr list                                                                         # o PR vulnerável, aberto
 
-# Portões e watches
+# gates e watches
 jf xr curl -s "/api/v2/policies/${P}-security?projectKey=$P" | jq -c '.rules[].actions'   # fail_build: true
 jf xr curl -s "/api/v2/watches?projectKey=$P" | jq -c '.[] | {name: .general_data.name, active: (.general_data.active // false)}'
 #   ${P}-prod com active false; ${P}-builds e ${P}-release-bundles com active true
@@ -390,7 +390,7 @@ Arquivos para abrir:
 
 | Arquivo | O que mostrar |
 | --- | --- |
-| `ci/promote.sh` | Portão do Xray, cópia da imagem e dos arquivos do build, e status do build |
+| `ci/promote.sh` | gate do Xray, cópia da imagem e dos arquivos do build, e status do build |
 | `ci/deploy.sh` | Digest lido no repositório do ambiente; o deploy nunca usa a tag |
 | `deploy/helm/pyapp/values.yaml` | Só `image.repository` e `image.digest`, sem campo de tag |
 

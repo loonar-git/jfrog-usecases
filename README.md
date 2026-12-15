@@ -52,7 +52,7 @@ Dois workflows implantam:
 
 | Workflow | Quando roda | O que faz |
 | --- | --- | --- |
-| `pyapp-promote` ([promote.yml](.github/workflows/promote.yml)) | Depois de cada lançamento e de cada rebuild, para QA; e manual, para QA ou PROD | Passa pelo portão do Xray, promove e implanta a imagem promovida |
+| `pyapp-promote` ([promote.yml](.github/workflows/promote.yml)) | Depois de cada lançamento e de cada rebuild, para QA; e manual, para QA ou PROD | Passa pelo gate do Xray, promove e implanta a imagem promovida |
 | `pyapp-deploy` ([deploy.yml](.github/workflows/deploy.yml)) | Manual | Implanta uma imagem que já está no estágio; serve para voltar à versão anterior |
 
 Os dois chamam o [ci/deploy.sh](ci/deploy.sh), que:
@@ -166,4 +166,4 @@ docs/                       guias da demonstração
 
 ## Limites do trial
 
-O trial Enterprise X libera Artifactory, Xray, build info, Release Bundle v2, OIDC, Cleanup Policies e MCP Server. Advanced Security, Curation, Catalog, AppTrust e Runtime aparecem bloqueados; por isso SAST, segredos e lint do Dockerfile rodam com ferramentas abertas (Bandit, gitleaks e Hadolint). O trial também não cria evidência assinada (`jf evd create` pede Enterprise+) e recusa o envio dos resultados do Frogbot V3, que pede Catalog Admin: o job do Frogbot só deixa um aviso, e os portões do PR são o `jf audit` e a imagem candidata. Valores de referência e problemas conhecidos estão na seção 11 do [docs/preparacao.md](docs/preparacao.md). Disponibilidade e licenciamento: confirme com a JFrog.
+O trial Enterprise X libera Artifactory, Xray, build info, Release Bundle v2, OIDC, Cleanup Policies e MCP Server. Advanced Security, Curation, Catalog, AppTrust e Runtime aparecem bloqueados; por isso SAST, segredos e lint do Dockerfile rodam com ferramentas abertas (Bandit, gitleaks e Hadolint). O trial também não cria evidência assinada (`jf evd create` pede Enterprise+) e recusa o envio dos resultados do Frogbot V3, que pede Catalog Admin: o job do Frogbot só deixa um aviso, e os gates do PR são o `jf audit` e a imagem candidata. Valores de referência e problemas conhecidos estão na seção 11 do [docs/preparacao.md](docs/preparacao.md). Disponibilidade e licenciamento: confirme com a JFrog.
