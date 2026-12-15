@@ -9,13 +9,15 @@ Situação: as seis consultas AQL abaixo foram testadas num trial Enterprise X e
 AQL pela JFrog CLI, que usa a autenticação do `jf login`:
 
 ```bash
-cat > consulta.aql <<'EOF'
-items.find({"repo": {"$match": "pyapp-docker-*-local"}, "name": "manifest.json", "@app.version": "1.4.2"}).include("repo", "path", "property")
+cat > consulta.aql <<EOF
+items.find({"repo": {"\$match": "${P}-docker-*-local"}, "name": "manifest.json", "@app.version": "1.4.2"}).include("repo", "path", "property")
 EOF
 jf rt curl -s -XPOST /api/search/aql -H "Content-Type: text/plain" -d @consulta.aql | jq -r '.results[] | "\(.repo)/\(.path)"'
 ```
 
 A AQL também roda com `jf rt search --spec`, num arquivo spec com o campo `aql`.
+
+Numa instância compartilhada, a AQL enxerga os repositórios de todos os projetos, e os nomes de build (`pyapp`, `pyapp-image-rebuild`) se repetem entre eles. Por isso toda consulta filtra os repositórios pela chave do seu projeto, `${P}`. Com `cat <<EOF` (sem aspas no `EOF`), o shell troca `${P}` pelo valor carregado do `.env`; escreva `\$match` para o shell não mexer no operador da AQL.
 
 ## AQL
 
@@ -23,7 +25,7 @@ A AQL também roda com `jf rt search --spec`, num arquivo spec com o campo `aql`
 
 ```text
 items.find({
-  "repo": "pyapp-docker-prod-local",
+  "repo": "${P}-docker-prod-local",
   "name": "manifest.json",
   "@base.digest": "sha256:<digest-antigo>"
 }).include("repo", "path", "name", "property")
@@ -33,7 +35,7 @@ items.find({
 
 ```text
 items.find({
-  "repo": {"$match": "pyapp-docker-*-local"},
+  "repo": {"$match": "${P}-docker-*-local"},
   "name": "manifest.json",
   "@app.version": "1.4.2"
 }).include("repo", "path", "property")
@@ -43,7 +45,7 @@ items.find({
 
 ```text
 items.find({
-  "repo": {"$match": "pyapp-docker-*-local"},
+  "repo": {"$match": "${P}-docker-*-local"},
   "name": "manifest.json",
   "@rebuild.reason": "dependencias"
 }).include("repo", "path", "created", "property")
@@ -53,6 +55,7 @@ items.find({
 
 ```text
 items.find({
+  "repo": {"$match": "${P}-docker-*-local"},
   "name": "manifest.json",
   "@lock.sha256": "<sha256 do requirements.lock>"
 }).include("repo", "path", "property")
@@ -62,6 +65,7 @@ items.find({
 
 ```text
 items.find({
+  "repo": {"$match": "${P}-docker-*-local"},
   "name": "manifest.json",
   "@vcs.commit": "<sha do commit>"
 }).include("repo", "path", "property")
@@ -71,6 +75,7 @@ items.find({
 
 ```text
 items.find({
+  "repo": {"$match": "${P}-*"},
   "artifact.module.build.name": "pyapp",
   "artifact.module.build.number": "<número>"
 }).include("repo", "path", "name", "sha256")

@@ -16,7 +16,7 @@ ALVO="$1"; TAG="$2"
 require_env JF_HOST JF_USER JF_TOKEN CHART_VERSION
 [[ "$CHART_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid CHART_VERSION: $CHART_VERSION"
 NS="pyapp-$ALVO"
-REPO="$JF_HOST/pyapp-docker-${ALVO}-local/pyapp"
+REPO="$JF_HOST/${P}-docker-${ALVO}-local/pyapp"
 
 # Only what is in the stage repository, and always by digest; the deploy never uses the tag
 DIGEST=$(docker buildx imagetools inspect "$REPO:$TAG" | awk '/^Digest:/ && !f {print $2; f=1}')
@@ -38,7 +38,7 @@ kubectl -n "$NS" create secret generic jfrog-pull --type=kubernetes.io/dockercon
   --from-file=.dockerconfigjson="$tmp/config.json" --dry-run=client -o yaml | kubectl apply -f -
 
 printf '%s' "$JF_TOKEN" | helm registry login "$JF_HOST" --username "$JF_USER" --password-stdin
-helm upgrade --install pyapp "oci://${JF_HOST}/pyapp-helm-local/pyapp" --version "$CHART_VERSION" \
+helm upgrade --install pyapp "oci://${JF_HOST}/${P}-helm-local/pyapp" --version "$CHART_VERSION" \
   --namespace "$NS" --wait --timeout 5m \
   --set image.repository="$REPO" --set image.digest="$DIGEST" \
   --set "imagePullSecrets[0].name=jfrog-pull"

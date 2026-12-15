@@ -1,6 +1,6 @@
 resource "project_project" "pyapp" {
   key                             = var.project_key
-  display_name                    = "pyapp"
+  display_name                    = var.project_key == "pyapp" ? "pyapp" : "pyapp-${var.project_key}"
   description                     = "JFrog Platform demo: Python app, wheel, lock and Docker image"
   block_deployments_on_limit      = false
   email_notification              = false

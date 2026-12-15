@@ -1,7 +1,12 @@
 variable "project_key" {
-  description = "JFrog project key; every repository key starts with it."
+  description = "JFrog project key of this fork; every repository, policy, watch and OIDC name starts with it. One key per participant in a shared instance (docs/preparacao.md, section 0)."
   type        = string
   default     = "pyapp"
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9]{1,31}$", var.project_key))
+    error_message = "Lowercase letters and digits, starting with a letter, 2 to 32 characters."
+  }
 }
 
 variable "github_repository" {
@@ -15,9 +20,9 @@ variable "github_repository" {
 }
 
 variable "oidc_provider_name" {
-  description = "Name of the OIDC integration that GitHub Actions uses (repository variable JF_OIDC_PROVIDER)."
+  description = "Name of the OIDC integration that GitHub Actions uses (repository variable JF_OIDC_PROVIDER). Empty: github-<project_key>."
   type        = string
-  default     = "github-pyapp"
+  default     = ""
 }
 
 variable "xray_block" {
@@ -27,7 +32,7 @@ variable "xray_block" {
 }
 
 variable "prod_watch_active" {
-  description = "Activates the pyapp-prod watch, whose violations trigger the rebuild webhook."
+  description = "Activates the <project>-prod watch, whose violations trigger the rebuild webhook."
   type        = bool
   default     = true
 }
@@ -64,7 +69,7 @@ variable "cleanup_dev_days" {
 }
 
 variable "cleanup_cache_days" {
-  description = "Age in days after which BuildKit cache entries in pyapp-docker-cache-local are deleted."
+  description = "Age in days after which BuildKit cache entries in <project>-docker-cache-local are deleted."
   type        = number
   default     = 14
 }

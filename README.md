@@ -12,7 +12,7 @@ flowchart LR
     hub["Docker Hub"]
     deb["Debian"]
   end
-  subgraph art["Artifactory: projeto pyapp"]
+  subgraph art["Artifactory: projeto do participante"]
     rem["Remotes e virtuais<br/>cache e controle"]
     dev["DEV"] -->|"promoção, sem novo build"| qa["QA"]
     qa -->|"promoção, com aprovação"| prod["PROD"]
@@ -57,9 +57,9 @@ Dois workflows implantam:
 
 Os dois chamam o [ci/deploy.sh](ci/deploy.sh), que:
 
-1. Lê o digest da imagem no repositório do estágio (`pyapp-docker-qa-local` ou `pyapp-docker-prod-local`). O deploy nunca usa a tag.
+1. Lê o digest da imagem no repositório do estágio (`<projeto>-docker-qa-local` ou `<projeto>-docker-prod-local`). O deploy nunca usa a tag.
 2. Cria o namespace `pyapp-qa` ou `pyapp-prod` e o segredo de pull, a partir do token OIDC do job, num arquivo temporário.
-3. Instala o chart publicado em `pyapp-helm-local` com `helm upgrade --install --wait`, passando só o repositório e o digest.
+3. Instala o chart publicado em `<projeto>-helm-local` com `helm upgrade --install --wait`, passando só o repositório e o digest.
 4. Testa o app pelo Service: `/health` responde e `/version` mostra a tag esperada.
 5. Confere se o Deployment roda exatamente `<repositório>@<digest>`.
 
@@ -69,7 +69,7 @@ Se qualquer passo falhar, o job falha. Como conferir o resultado: [docs/demo.md,
 
 - O app no ar depois do job. A prova do deploy é o log da execução, não um endereço aberto no navegador.
 - Um `helm rollback` sobre a versão em execução. A volta de versão cria outro cluster e instala a versão anterior do zero. Ela prova que a imagem antiga continua no estágio e pode ser implantada pelo digest.
-- O estado de produção no cluster. "1.4.2-1 em PROD" quer dizer que a imagem está em `pyapp-docker-prod-local`; nenhum cluster guarda o que roda entre uma execução e outra.
+- O estado de produção no cluster. "1.4.2-1 em PROD" quer dizer que a imagem está em `<projeto>-docker-prod-local`; nenhum cluster guarda o que roda entre uma execução e outra.
 - A confirmação, pela JFrog, do que roda no cluster. Isso é o JFrog Runtime, bloqueado no trial.
 
 Para ter o app visível ao vivo, troque o kind do job por um cluster persistente, por exemplo um runner self-hosted com kind ou k3d. O `ci/deploy.sh` não muda: mudam o `runs-on` e o passo do kind em `promote.yml` e `deploy.yml`. A [especificação](docs/especificacao.md) compara as três opções de destino.
@@ -77,13 +77,19 @@ Para ter o app visível ao vivo, troque o kind do job por um cluster persistente
 ## Como preparar o seu ambiente
 
 1. **Instale as ferramentas** (seção abaixo).
-2. **Faça o fork e siga a demonstração** pelo [docs/demo.md](docs/demo.md). Ele começa pelo fork, leva você ao [docs/preparacao.md](docs/preparacao.md) para montar o ambiente e depois traz os comandos e arquivos de cada bloco da apresentação.
+2. **Crie o seu repositório e siga a demonstração** pelo [docs/demo.md](docs/demo.md). Ele começa pela criação do repositório e da sua chave de projeto, leva você ao [docs/preparacao.md](docs/preparacao.md) para montar o ambiente e depois traz os comandos e arquivos de cada bloco da apresentação.
 
 Você vai precisar de:
 
-- Uma conta no GitHub, onde fica o fork, com GitHub Actions.
-- Um trial **Enterprise X** da JFrog só seu. A preparação cria nele o projeto `pyapp`, os repositórios, as políticas do Xray e a integração OIDC com o seu fork.
+- Uma conta no GitHub, com GitHub Actions. Numa organização compartilhada, você precisa ser membro com permissão para criar repositórios.
+- Acesso de administrador a uma instância **Enterprise X** da JFrog, só sua ou compartilhada.
 - Uma máquina Linux (Ubuntu ou Debian, nativo ou WSL) com Docker.
+
+### Vários participantes na mesma instância
+
+Vários participantes podem usar a mesma instância da JFrog e a mesma organização do GitHub. Cada um escolhe uma **chave de projeto JFrog**, por exemplo `ana`, e cria o próprio repositório, por exemplo `<org>/jfrog-usecases-ana`. A chave vira o projeto JFrog e o prefixo de tudo o que o Terraform cria: repositórios (`ana-docker-dev-local`), políticas, watches, webhook e provedor OIDC (`github-ana`). Os scripts e workflows leem a chave de `JFROG_CLI_BUILD_PROJECT`, que vem do `.env` na sua máquina e da variável `PYAPP_PROJECT` no GitHub. A chave padrão é `pyapp`.
+
+A chave entra em cinco valores, nenhum em arquivo versionado: `JFROG_CLI_BUILD_PROJECT` e `JF_OIDC_PROVIDER` no `.env`, `project_key` no `platform/terraform/terraform.tfvars` e as variáveis `PYAPP_PROJECT` e `JF_OIDC_PROVIDER` do seu repositório no GitHub. A lista completa está no [docs/preparacao.md](docs/preparacao.md), seção 0.1. Na mesma organização, use um repositório comum por participante, não um fork: o GitHub aceita só um fork do mesmo repositório por organização ([docs/demo.md](docs/demo.md), "Antes de começar").
 
 ## Ferramentas
 

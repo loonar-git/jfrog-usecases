@@ -16,7 +16,7 @@ compgen -G "dist/*.whl" > /dev/null || die "no wheel in dist/"
 
 # Base digest, saved to become an image property
 if [ -z "${BASE_DIGEST:-}" ]; then
-  BASE_DIGEST=$(docker buildx imagetools inspect "$REG/pyapp-docker/python:3.13-slim" \
+  BASE_DIGEST=$(docker buildx imagetools inspect "$REG/${P}-docker/python:3.13-slim" \
     | awk '/^Digest:/ && !f {print $2; f=1}')
 fi
 [[ "${BASE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || die "base digest not found or invalid: ${BASE_DIGEST:-}"
@@ -31,7 +31,7 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 )
 
 # BuildKit cache in Artifactory: always read; written only with CACHE_EXPORT=1
-CACHE_REF="$REG/pyapp-docker-cache-local/pyapp:buildcache"
+CACHE_REF="$REG/${P}-docker-cache-local/pyapp:buildcache"
 cache_to=()
 if [ "${CACHE_EXPORT:-1}" = 1 ]; then
   cache_to=(--cache-to "type=registry,ref=$CACHE_REF,mode=max,image-manifest=true,oci-mediatypes=true")

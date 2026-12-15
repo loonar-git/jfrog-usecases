@@ -11,7 +11,7 @@ env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
   JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # second exchange of jf_build_scan (ci/lib.sh)
-  JFROG_CLI_BUILD_PROJECT: pyapp
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -46,7 +46,7 @@ jobs:
           { echo "APP_VERSION=$V"; echo "IMAGE_REV=1"; } >> "$GITHUB_ENV"
       - name: Dependencies, tests and wheel
         run: |
-          jf pip-config --repo-resolve=pyapp-pypi --repo-deploy=pyapp-pypi-dev-local
+          jf pip-config --repo-resolve="${JFROG_CLI_BUILD_PROJECT}-pypi" --repo-deploy="${JFROG_CLI_BUILD_PROJECT}-pypi-dev-local"
           jf pip install --require-hashes -r requirements-dev.lock
           mkdir -p reports
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m build --wheel --no-isolation
@@ -59,14 +59,14 @@ jobs:
           JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
           BASE_DIGEST: ${{ vars.PYAPP_BASE_DIGEST }}   # empty: current digest of the base
         run: |
-          IMG="$JF_HOST/pyapp-docker-dev-local/pyapp:${APP_VERSION}-${IMAGE_REV}"
+          IMG="$JF_HOST/${JFROG_CLI_BUILD_PROJECT}-docker-dev-local/pyapp:${APP_VERSION}-${IMAGE_REV}"
           ./ci/build-image.sh "$IMG"
           ./ci/publish-image.sh "$IMG"
       - name: Wheel, lock and reports, only after the image passed Xray
         run: |
-          D="pyapp-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
+          D="${JFROG_CLI_BUILD_PROJECT}-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
           # --flat=false is the default: the local folder (dist/, reports/) would become part of the path
-          jf rt upload "dist/*.whl" "pyapp-pypi-dev-local/pyapp/${APP_VERSION}/" --flat
+          jf rt upload "dist/*.whl" "${JFROG_CLI_BUILD_PROJECT}-pypi-dev-local/pyapp/${APP_VERSION}/" --flat
           jf rt upload requirements.lock "$D/"
           jf rt upload "reports/*" "$D/reports/" --flat
       - id: final

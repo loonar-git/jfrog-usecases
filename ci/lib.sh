@@ -5,6 +5,13 @@
 
 die() { echo "error: $*" >&2; exit 1; }
 
+# JFrog project of this fork. Every repository key starts with it (<project>-docker-dev-local).
+# Set by JFROG_CLI_BUILD_PROJECT: the GitHub variable PYAPP_PROJECT in CI, the .env locally.
+# One project per participant isolates repositories, builds and policies in a shared instance.
+P="${JFROG_CLI_BUILD_PROJECT:-pyapp}"
+[[ "$P" =~ ^[a-z][a-z0-9]{1,31}$ ]] || die "invalid JFrog project key: $P (lowercase letters and digits, 2-32)"
+export JFROG_CLI_BUILD_PROJECT="$P"
+
 require_env() {
   local v
   for v in "$@"; do
@@ -12,13 +19,13 @@ require_env() {
   done
 }
 
-# pyapp-pypi URL with user and token percent-encoded (the OIDC user may contain "@").
+# <project>-pypi URL with user and token percent-encoded (the OIDC user may contain "@").
 # Reads JF_USER, JF_TOKEN and JF_HOST. Never print the result to a log or save it in a versioned file.
 pypi_index_url() {
   python3 -c 'import os
 from urllib.parse import quote
 q = lambda k: quote(os.environ[k], safe="")
-print("https://%s:%s@%s/artifactory/api/pypi/pyapp-pypi/simple" % (q("JF_USER"), q("JF_TOKEN"), os.environ["JF_HOST"]))'
+print("https://%s:%s@%s/artifactory/api/pypi/%s-pypi/simple" % (q("JF_USER"), q("JF_TOKEN"), os.environ["JF_HOST"], os.environ["JFROG_CLI_BUILD_PROJECT"]))'
 }
 
 # Lock commands: the single source of truth for flags used by developers, CI and rebuild.
@@ -55,8 +62,8 @@ jf_require_flags() {
 # Writes to GITHUB_OUTPUT / GITHUB_ENV only inside GitHub Actions.
 # Build operations that a token with only project roles cannot do: jf build-scan and the build
 # status (403 on both, tested on 2026-12-15). In GitHub Actions a second OIDC exchange asks for
-# the global mapping pyapp-build-scan, whose token carries the group pyapp-ci-build-scan (READ,
-# ANNOTATE, WRITE and SCAN on the pyapp builds; platform/terraform/oidc.tf). Outside Actions the
+# the global mapping <project>-build-scan, whose token carries the group <project>-ci-build-scan (READ,
+# ANNOTATE, WRITE and SCAN on the project builds; platform/terraform/oidc.tf). Outside Actions the
 # helpers use the configured server.
 
 # Sets BUILD_OPS_TOKEN (not exported) and masks it. Call it directly, not inside $( ).
@@ -67,10 +74,10 @@ build_ops_token() {
     | jq -r '.value // empty') || die "could not get a GitHub OIDC token"
   [ -n "$id" ] || die "empty GitHub OIDC token"
   echo "::add-mask::$id"
-  body=$(jq -n --arg t "$id" --arg p "$JF_OIDC_PROVIDER" '{
+  body=$(jq -n --arg t "$id" --arg p "$JF_OIDC_PROVIDER" --arg m "${P}-build-scan" '{
     grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
     subject_token_type: "urn:ietf:params:oauth:token-type:id_token",
-    subject_token: $t, provider_name: $p, identity_mapping_name: "pyapp-build-scan"}')
+    subject_token: $t, provider_name: $p, identity_mapping_name: $m}')
   BUILD_OPS_TOKEN=$(curl -fsS -XPOST -H "Content-Type: application/json" \
     "${JF_URL%/}/access/api/v1/oidc/token" -d "$body" | jq -r '.access_token // empty') \
     || die "OIDC exchange for the build operations failed"
@@ -82,18 +89,18 @@ build_ops_token() {
 jf_build_scan() {
   local b="$1" n="$2"; shift 2
   if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-    jf build-scan "$b" "$n" --project=pyapp "$@"
+    jf build-scan "$b" "$n" --project="$P" "$@"
     return
   fi
   build_ops_token
-  jf build-scan "$b" "$n" --project=pyapp --url="${JF_URL%/}" --access-token="$BUILD_OPS_TOKEN" "$@"
+  jf build-scan "$b" "$n" --project="$P" --url="${JF_URL%/}" --access-token="$BUILD_OPS_TOKEN" "$@"
 }
 
 # jf_build_status <build> <number> <status> <comment>: records the status in the promotion
 # history, with no target repository (nothing is copied or moved).
 jf_build_status() {
   local path body
-  path="/api/build/promote/$1/$2?project=pyapp"
+  path="/api/build/promote/$1/$2?project=$P"
   body=$(jq -nc --arg s "$3" --arg c "$4" '{status: $s, comment: $c}')
   if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
     # (jf rt curl does not pass stdin to curl: the body goes inline)

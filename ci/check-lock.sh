@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ci/check-lock.sh — fails if a lock is out of date with pyproject.toml or the two locks disagree.
-# Resolves through pyapp-pypi when JF_HOST, JF_USER and JF_TOKEN are set.
+# Resolves through <project>-pypi when JF_HOST, JF_USER and JF_TOKEN are set.
 # Without them, set ALLOW_PUBLIC_INDEX=1 to resolve from pypi.org (local use before phase 2).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +21,7 @@ if [ -n "${JF_HOST:-}" ] && [ -n "${JF_USER:-}" ] && [ -n "${JF_TOKEN:-}" ]; the
 elif [ "${ALLOW_PUBLIC_INDEX:-}" = "1" ]; then
   echo "warning: resolving from pypi.org (ALLOW_PUBLIC_INDEX=1)" >&2
 else
-  die "set JF_HOST, JF_USER and JF_TOKEN (pyapp-pypi) or ALLOW_PUBLIC_INDEX=1"
+  die "set JF_HOST, JF_USER and JF_TOKEN (${P}-pypi) or ALLOW_PUBLIC_INDEX=1"
 fi
 
 status=0

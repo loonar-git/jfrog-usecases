@@ -1,15 +1,8 @@
 # Indexing, policies, watches and the rebuild webhook (spec sections 5 and 7).
 
-# Global scope: the trial refuses projectKey here ("projectKey parameter is not supported").
-# The list replaces the global one, so repositories outside it (sample-*) stop being indexed.
-resource "xray_binary_manager_repos" "pyapp" {
-  id = "default"
-
-  indexed_repos = concat(
-    [for k, t in local.local_repos : { name = k, type = "local", package_type = t }],
-    [for k, t in local.remote_repos : { name = k, type = "remote", package_type = t }],
-  )
-}
+# Repository indexing comes from xray_index on each repository (repositories.tf). There is no
+# xray_binary_manager_repos here: its list is global and replaces the whole index list, so in an
+# instance shared by several projects each apply would unindex the repositories of the others.
 
 resource "xray_binary_manager_builds" "pyapp" {
   id             = "default"
@@ -27,7 +20,7 @@ resource "xray_binary_manager_release_bundles_v2" "pyapp" {
 
 resource "xray_webhook" "relay" {
   count       = var.relay_url == "" ? 0 : 1
-  name        = "pyappRebuildRelay"
+  name        = "${local.p}RebuildRelay"
   description = "Xray violation -> tools/xray-webhook-relay -> repository_dispatch xray-violation"
   url         = var.relay_url
   headers     = { "X-Relay-Secret" = var.relay_secret }
@@ -38,9 +31,9 @@ resource "xray_webhook" "relay" {
 locals {
   security_rules = {
     # Builds, PR and release bundles: block when xray_block is on
-    gate = { name = "pyapp-security", webhooks = [] }
+    gate = { name = "${local.p}-security", webhooks = [] }
     # PROD repositories: never block downloads, only trigger the rebuild webhook
-    prod = { name = "pyapp-security-prod", webhooks = xray_webhook.relay[*].name }
+    prod = { name = "${local.p}-security-prod", webhooks = xray_webhook.relay[*].name }
   }
 }
 
@@ -81,7 +74,7 @@ resource "xray_security_policy" "cve" {
 }
 
 resource "xray_security_policy" "malicious" {
-  name        = "pyapp-malicious"
+  name        = "${local.p}-malicious"
   description = "Malicious packages always fail the build"
   type        = "security"
   project_key = project_project.pyapp.key
@@ -113,7 +106,7 @@ resource "xray_security_policy" "malicious" {
 }
 
 resource "xray_license_policy" "banned" {
-  name        = "pyapp-licenses"
+  name        = "${local.p}-licenses"
   description = "EXAMPLE banned license list for the demo; the customer's legal team defines the real one"
   type        = "license"
   project_key = project_project.pyapp.key
@@ -147,7 +140,7 @@ resource "xray_license_policy" "banned" {
 }
 
 resource "xray_operational_risk_policy" "eol" {
-  name        = "pyapp-operational-risk"
+  name        = "${local.p}-operational-risk"
   description = "End-of-life components create a violation without blocking"
   type        = "operational_risk"
   project_key = project_project.pyapp.key
@@ -192,7 +185,7 @@ locals {
 }
 
 resource "xray_watch" "builds" {
-  name        = "pyapp-builds"
+  name        = "${local.p}-builds"
   description = "Builds pyapp and pyapp-image-rebuild: build-scan gate on release, rebuild and promotion"
   active      = true
   project_key = project_project.pyapp.key
@@ -217,7 +210,7 @@ resource "xray_watch" "builds" {
 }
 
 resource "xray_watch" "prod" {
-  name        = "pyapp-prod"
+  name        = "${local.p}-prod"
   description = "PROD repositories; violations trigger the rebuild webhook"
   active      = var.prod_watch_active
   project_key = project_project.pyapp.key
@@ -248,12 +241,13 @@ resource "xray_watch" "prod" {
     }
   }
 
-  depends_on = [xray_binary_manager_repos.pyapp]
+  # The watched repositories must exist and be indexed (xray_index) first
+  depends_on = [artifactory_local_docker_v2_repository.stage, artifactory_local_pypi_repository.stage]
 }
 
 resource "xray_watch" "release_bundles" {
-  name        = "pyapp-release-bundles"
-  description = "Release Bundles v2 of pyapp"
+  name        = "${local.p}-release-bundles"
+  description = "Release Bundles v2 of project ${local.p}"
   active      = true
   project_key = project_project.pyapp.key
 

@@ -1,8 +1,10 @@
-# Copy to terraform.tfvars (git-ignored) and adjust.
-github_repository  = "owner/jfrog-usecases" # your fork; OIDC accepts only its workflows
-oidc_provider_name = "github-pyapp"
+# Copy to terraform.tfvars (git-ignored) and adjust. Isolation in a shared instance: each
+# participant uses their own project_key and repository (docs/preparacao.md, section 0).
+project_key       = "pyapp"                 # your JFrog project: lowercase letters and digits, unique in the instance
+github_repository = "owner/jfrog-usecases" # your repository; OIDC accepts only its workflows
+# oidc_provider_name: empty (default) = github-<project_key>; use that value in JF_OIDC_PROVIDER
 # xray_block and prod_watch_active stay out of this file (default true): terraform.tfvars
 # overrides TF_VAR_*, so the switches of the demo preparation would be ignored
-cleanup_enabled    = false # true only after the first apply (policies are created inactive)
-relay_url          = "" # https://<tunnel host>/xray, when the relay is up
+cleanup_enabled = false # true only after the first apply (policies are created inactive)
+relay_url       = ""    # https://<tunnel host>/xray, when the relay is up
 # relay_secret: export TF_VAR_relay_secret=... in the shell, never in a file

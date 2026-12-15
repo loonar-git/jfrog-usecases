@@ -3,7 +3,7 @@
 # Check the claims of a real GitHub token before relying on the mappings (docs/preparacao.md).
 
 resource "platform_oidc_configuration" "github" {
-  name          = var.oidc_provider_name
+  name          = coalesce(var.oidc_provider_name, "github-${var.project_key}")
   description   = "GitHub Actions of ${var.github_repository}"
   issuer_url    = "https://token.actions.githubusercontent.com"
   provider_type = "GitHub"
@@ -40,7 +40,7 @@ locals {
       envs    = [local.env.cache]
       actions = ["READ_REPOSITORY", "DEPLOY_CACHE_REPOSITORY", "DELETE_OVERWRITE_REPOSITORY"]
     }
-    # Promotion: the only identity that writes to QA, PROD and pyapp-pypi-release-local
+    # Promotion: the only identity that writes to QA, PROD and <project>-pypi-release-local
     # (docker-promote and jf rt copy of the build files; ci/promote.sh)
     ci-promote = {
       envs    = [local.env.qa, local.env.prod]

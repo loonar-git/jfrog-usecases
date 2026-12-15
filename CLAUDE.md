@@ -42,13 +42,13 @@ Projeto de demonstração da Plataforma JFrog no trial Enterprise X. O app Pytho
 - Imagem `pyapp:X.Y.Z-N`. N começa em 1 a cada versão do app e sobe 1 a cada rebuild, sempre acima do maior N em DEV, QA e PROD. Nenhuma tag é reaproveitada; o deploy usa sempre o digest.
 - O rebuild não muda a versão do app nem refaz o wheel: baixa o wheel de `pyapp-pypi-release-local`.
 - Propriedades no `manifest.json` de cada imagem: `app.version`, `image.rev`, `base.digest`, `lock.sha256`, `vcs.commit` e `rebuild.reason`.
-- Projeto JFrog `pyapp`; estágios DEV, QA e PROD; builds `pyapp` (lançamento) e `pyapp-image-rebuild` (rebuild, com número `<execução>-<versão do app>`).
+- Projeto JFrog com chave por participante (padrão `pyapp`), para que vários forks usem a mesma instância: a chave vem de `JFROG_CLI_BUILD_PROJECT` (o `.env` localmente; a variável `PYAPP_PROJECT` no CI; `project_key` no Terraform) e prefixa repositórios, políticas, watches, webhook, grupos e o provedor OIDC `github-<chave>`. Nos scripts, `P` (definido em `ci/lib.sh`) guarda a chave: nunca escreva `pyapp-<tecnologia>-...` fixo. Não use `xray_binary_manager_repos`: é uma lista global e tira da indexação os repositórios dos outros projetos. Estágios DEV, QA e PROD; builds `pyapp` (lançamento) e `pyapp-image-rebuild` (rebuild, com número `<execução>-<versão do app>`).
 - Base Docker `python:3.13-slim`, sempre fixada por digest e puxada por `pyapp-docker`.
-- GitHub Actions: cada action fixada pelo SHA do commit da versão atual, com a tag em comentário. Os workflows definem `JFROG_CLI_BUILD_PROJECT=pyapp`, usam `disable-auto-build-publish: true` no `jfrog/setup-jfrog-cli` e leem as variáveis do repositório `JF_URL`, `JF_HOST`, `JF_OIDC_PROVIDER`, `PYAPP_CHART_VERSION` e `PYAPP_BASE_DIGEST`.
+- GitHub Actions: cada action fixada pelo SHA do commit da versão atual, com a tag em comentário. Os workflows definem `JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}`, usam `disable-auto-build-publish: true` no `jfrog/setup-jfrog-cli` e leem as variáveis `PYAPP_PROJECT`, `JF_URL`, `JF_HOST` (estas duas podem vir da organização), `JF_OIDC_PROVIDER`, `PYAPP_CHART_VERSION` e `PYAPP_BASE_DIGEST`.
 - `.env` local, a partir de `config/env.example`: `JF_URL`, `JF_HOST`, `JF_OIDC_PROVIDER`, `GH_REPO` e `JFROG_CLI_BUILD_PROJECT`. O Terraform usa `JFROG_URL` e `JFROG_ACCESS_TOKEN`.
 - Versões do app que recebem rebuild: `config/supported-versions.json`.
 
-Repositórios, no padrão `<projeto>-<tecnologia>-<maturidade>-<locator>`:
+Repositórios, no padrão `<projeto>-<tecnologia>-<maturidade>-<locator>`, com a chave padrão `pyapp` (com outra chave, troque o prefixo):
 
 | Repositório | Tipo |
 | --- | --- |

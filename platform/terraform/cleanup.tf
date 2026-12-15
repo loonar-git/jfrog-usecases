@@ -1,5 +1,5 @@
 # Retention (spec section 9): Cleanup Policies only on the DEV repositories and on the BuildKit cache.
-# Never on QA, PROD or pyapp-pypi-release-local: they keep the rollback versions.
+# Never on QA, PROD or <project>-pypi-release-local: they keep the rollback versions.
 # Deleting a DEV copy does not break the rebuild, which numbers images across the three stages.
 #
 # The provider allows time conditions OR keep_last_n_versions, never both, so the policies use

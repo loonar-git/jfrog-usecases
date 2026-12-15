@@ -1,37 +1,104 @@
 # Preparação do ambiente e da demo
 
-Este guia prepara o seu ambiente para reproduzir a demonstração da Plataforma JFrog. Ele vem depois do fork do projeto, descrito no [docs/demo.md](demo.md), seção "Antes de começar". Quando o checklist da seção 9 estiver completo, volte ao `docs/demo.md` e siga os blocos da apresentação.
+Este guia prepara o seu ambiente para reproduzir a demonstração da Plataforma JFrog. Ele vem depois da criação do seu repositório e da escolha da sua chave de projeto, descritas no [docs/demo.md](demo.md), seção "Antes de começar". Quando o checklist da seção 9 estiver completo, volte ao `docs/demo.md` e siga os blocos da apresentação.
 
-Você trabalha no **seu fork** e no **seu trial da JFrog**. Todos os comandos deste guia agem sobre o fork, nunca sobre o repositório original `loonar-git/jfrog-usecases`. Os comandos que mudam algo no trial, no GitHub ou no Git remoto (`terraform apply`, `gh variable`, `gh workflow`, `git push`, tag) estão indicados: confira cada um antes de rodar. Anote datas e valores escolhidos na tabela da seção 10.
+Você trabalha no **seu fork** (o seu repositório na organização ou na sua conta) e no **seu projeto JFrog**, identificado pela sua chave `$P`. A instância da JFrog e a organização do GitHub podem ser compartilhadas com outros participantes. Todos os comandos deste guia agem sobre o seu repositório e o seu projeto, nunca sobre o repositório original `loonar-git/jfrog-usecases` nem sobre o projeto de outra pessoa. Os comandos que mudam algo na JFrog, no GitHub ou no Git remoto (`terraform apply`, `gh variable`, `gh workflow`, `git push`, tag) estão indicados: confira cada um antes de rodar. Anote datas e valores escolhidos na tabela da seção 10.
 
-Nos exemplos, `<dono>/<repo>` é o seu fork, por exemplo `fulano/jfrog-usecases`, e `<servidor>.jfrog.io` é o endereço do seu trial.
+Nos exemplos, `<dono>/<repo>` é o seu repositório, por exemplo `<org>/jfrog-usecases-ana`, `<chave>` e `$P` são a sua chave de projeto, por exemplo `ana`, e `<servidor>.jfrog.io` é o endereço da instância.
 
 ## 0. Antes desta página
 
-Confira se o fork está pronto, como pede o `docs/demo.md`:
+Confira se o seu repositório está pronto, como pede o `docs/demo.md`:
 
-- `gh repo set-default --view` mostra o seu fork.
-- GitHub Actions ligado no fork e `pyapp-frogbot-scan` e `pyapp-image-rebuild` desligados (`gh workflow list --all`).
-- App na versão 1.4.2, `config/supported-versions.json` com `["1.4.2"]` e nenhuma tag `v*` no fork.
+- `gh repo set-default --view` mostra o seu repositório.
+- GitHub Actions ligado e `pyapp-frogbot-scan` e `pyapp-image-rebuild` desligados (`gh workflow list --all`).
+- App na versão 1.4.2, `config/supported-versions.json` com `["1.4.2"]` e nenhuma tag `v*` no seu repositório.
 
-Em todo lugar que pede o repositório GitHub, use o fork:
+Para trazer melhorias do repositório original, rode `git pull upstream main` e `git push origin main` (ou o botão Sync fork, num fork) **antes** de preparar as cenas da seção 8. Depois disso, não sincronize: a preparação já mudou o `main` do seu repositório.
 
-| Onde | Valor |
-| --- | --- |
-| `.env` (`GH_REPO`) | `<dono>/<repo>` |
-| `platform/terraform/terraform.tfvars` (`github_repository`) | `<dono>/<repo>`: os mapeamentos OIDC só aceitam tokens de workflows desse repositório |
-| Relay do webhook (`GH_REPO` e token fine-grained, seção 7) | `<dono>/<repo>`, com o token restrito ao fork |
+### 0.1 Isolar a sua sessão numa instância compartilhada
 
-Use um trial só seu. O Terraform cria o projeto `pyapp` e repositórios com nomes fixos (`pyapp-*`); dois forks no mesmo trial disputariam os mesmos recursos.
+> **Faça esta seção inteira antes do primeiro `terraform apply`.** Ela é o que impede que o seu ambiente apague ou altere o de outro participante.
 
-Para trazer melhorias do repositório original, sincronize o fork (botão Sync fork ou `git pull upstream main`) **antes** de preparar as cenas da seção 8. Depois disso, não sincronize: a preparação já mudou o `main` do fork.
+Tudo o que é seu deriva de **um valor: a sua chave de projeto**. Com ela, o Terraform cria o projeto `<chave>`, os repositórios `<chave>-*`, as políticas e watches `<chave>-*`, o webhook `<chave>RebuildRelay`, o provedor OIDC `github-<chave>` e o grupo `<chave>-ci-build-scan`. Os scripts de `ci/` e os workflows leem a chave de `JFROG_CLI_BUILD_PROJECT` e montam os nomes dos repositórios a partir dela. Builds (`pyapp`, `pyapp-image-rebuild`) e Release Bundles (`pyapp`) mantêm o nome, porque a JFrog os separa por projeto.
+
+**1. Escolha a chave e confira que está livre** (só lê):
+
+```bash
+jf api /access/api/v1/projects 2>/dev/null | jq -r '.[].project_key'   # a sua chave não pode aparecer
+```
+
+A chave tem de 2 a 32 caracteres: letras minúsculas e dígitos, começando por letra. Use `pyapp` só se estiver sozinho na instância. Os scripts recusam chave fora desse formato.
+
+**2. Grave a chave em cada lugar desta tabela.** São todas as alterações de configuração que isolam a sua sessão; nenhum arquivo versionado muda:
+
+| Arquivo ou lugar | Variável | Valor | Quando |
+| --- | --- | --- | --- |
+| `.env` (fora do Git) | `JFROG_CLI_BUILD_PROJECT` | `<chave>` | Agora |
+| `.env` | `JF_OIDC_PROVIDER` | `github-<chave>` | Agora |
+| `.env` | `GH_REPO` | `<dono>/<repo>` | Agora |
+| `.env` | `JF_URL` e `JF_HOST` | Os da instância, iguais para todos | Agora |
+| `platform/terraform/terraform.tfvars` (fora do Git) | `project_key` | `"<chave>"` | Antes do `terraform plan` (seção 2) |
+| `platform/terraform/terraform.tfvars` | `github_repository` | `"<dono>/<repo>"` | Antes do `terraform plan` |
+| `-var relay_url=...` nos `apply` da seção 7 | `relay_url` | A URL do **seu** relay, nunca a de outro participante | Seção 7 |
+| Variável do seu repositório no GitHub | `PYAPP_PROJECT` | `<chave>` | Seção 5 |
+| Variável do seu repositório no GitHub | `JF_OIDC_PROVIDER` | `github-<chave>` | Seção 5 |
+| Variável do seu repositório no GitHub | `PYAPP_CHART_VERSION` | A versão do chart que **você** publicou | Seção 5 |
+| Variável da organização ou do repositório | `JF_URL` e `JF_HOST` | Os da instância | Seção 5 |
+| Relay do webhook | `GH_REPO` e token fine-grained | O seu repositório, com o token restrito a ele | Seção 7 |
+
+Comandos:
+
+```bash
+cp config/env.example .env                    # edite as cinco variáveis da tabela
+cp platform/terraform/terraform.tfvars.example platform/terraform/terraform.tfvars   # edite project_key e github_repository
+grep -E '^(JFROG_CLI_BUILD_PROJECT|JF_OIDC_PROVIDER|GH_REPO)=' .env                 # confira os três valores
+grep -E '^(project_key|github_repository)' platform/terraform/terraform.tfvars       # confira os dois valores
+```
+
+Sem `PYAPP_PROJECT` no repositório, os workflows usam a chave `pyapp` e agem sobre o projeto de quem a usa. Por isso a variável é obrigatória numa instância compartilhada.
+
+**3. Use as suas credenciais e o seu estado do Terraform:**
+
+- **Token de administrador próprio.** Todo participante é administrador da instância e gera o próprio token (o seu perfil → Edit Profile → Generate an Identity Token, ou Administration → User Management → Access Tokens). Ele só existe na sessão do shell (seção 2). Não use o token de outra pessoa e revogue o seu ao fim da demonstração.
+- **Estado do Terraform próprio.** O `terraform.tfstate` fica na sua pasta, fora do Git. Nunca copie o estado de outra pessoa nem rode o Terraform na pasta de outro participante: um `apply` ou `destroy` com o estado errado altera ou apaga o ambiente dele.
+- **`jf login` no seu usuário.** A JFrog CLI usa a sua identidade, e a build info registra quem publicou.
+
+**4. Saiba o que é compartilhado.** Estes itens existem uma vez por instância. Quem chegar primeiro cria; os demais só conferem:
+
+| Item | Onde | Regra |
+| --- | --- | --- |
+| Chave de assinatura `pyapp-rb` | Administration → Keys Management | Todos assinam os Release Bundles com ela. Não apague nem troque. |
+| Enforce Strict Tag Overwrite | Administration → Artifactory Settings → Packages Settings | Configuração global. Não desligue. |
+| Variáveis `JF_URL` e `JF_HOST` da organização | GitHub, Settings → Secrets and variables → Actions | Criadas pelo administrador da organização, se ele preferir. |
+| Banco de vulnerabilidades do Xray | Instância | Igual para todos: as mesmas imagens geram as mesmas violações. |
+
+**5. O que não fazer numa instância compartilhada:**
+
+- Não use a chave de outro participante, nem a `pyapp` se alguém já a usa.
+- Não mude a indexação de repositórios de outros em Administration → Xray → Indexed Resources. Cada repositório do seu projeto já nasce indexado pelo Terraform (`xray_index = true`).
+- Não edite políticas, watches, webhooks nem mapeamentos OIDC sem o prefixo da sua chave.
+- Não crie o token fine-grained do relay com acesso a outros repositórios da organização.
+- Não rode `terraform destroy` antes de conferir no `plan` que só aparecem recursos com a sua chave.
+
+**6. Confira no primeiro `plan`** (seção 2) que todo recurso criado tem a sua chave no nome: `<chave>-*`, `github-<chave>`, `<chave>RebuildRelay`. Se aparecer `pyapp-*` e a sua chave não é `pyapp`, o `terraform.tfvars` está errado: pare e corrija antes do `apply`.
+
+**Limite de projetos.** O trial pode limitar o número de projetos. Se o `apply` recusar o projeto, mostre o erro ao organizador antes de tentar outra coisa.
+
+**Quem já aplicou uma versão anterior deste Terraform.** As versões anteriores tinham o recurso `xray_binary_manager_repos`, que fixava a lista **global** de repositórios indexados pelo Xray e tirava da indexação tudo o que não era do projeto. Ele saiu do código. Antes do próximo `plan`, tire-o do estado sem apagá-lo na instância:
+
+```bash
+terraform -chdir=platform/terraform state rm xray_binary_manager_repos.pyapp   # só mexe no estado local
+```
+
+Sem esse passo, o próximo `apply` tenta destruir o recurso, com efeito incerto sobre a indexação de toda a instância. Depois, confira em Administration → Xray → Indexed Resources se repositórios de outros projetos que precisam de varredura (por exemplo os `sample-*`) continuam indexados, e religue os que faltarem.
 
 ## 1. Antes de tudo
 
 1. Peça à JFrog um trial Enterprise X e verifique o e-mail da conta. O Launcher pede isso "para liberar acesso total" e, sem ele, recursos podem falhar sem explicação.
 2. Confira a validade do trial. Se ele vencer antes da data em que você vai usar o ambiente, peça extensão à JFrog ou recrie o ambiente com o Terraform num trial novo.
 3. Instale as ferramentas: `scripts/install-prerequisites.sh` (Ubuntu ou Debian, nativo ou WSL; veja o `README.md`).
-4. Crie o `.env` a partir de `config/env.example`, com `GH_REPO` do fork, e rode `jf login`.
+4. Crie o `.env` a partir de `config/env.example`, com a sua chave e o seu repositório (seção 0.1), e rode `jf login`.
 
 ## 2. Plataforma como código
 
@@ -40,7 +107,7 @@ O Terraform usa um token de administrador só na sessão do shell, nunca em arqu
 ```bash
 export JFROG_URL=https://<servidor>.jfrog.io
 read -rs JFROG_ACCESS_TOKEN && export JFROG_ACCESS_TOKEN      # cole o token; não aparece na tela
-cp platform/terraform/terraform.tfvars.example platform/terraform/terraform.tfvars   # github_repository = "<dono>/<repo>" (o fork)
+cp platform/terraform/terraform.tfvars.example platform/terraform/terraform.tfvars   # se ainda não existe: project_key e github_repository (seção 0.1)
 terraform -chdir=platform/terraform init
 terraform -chdir=platform/terraform plan -out=tfplan
 terraform -chdir=platform/terraform apply tfplan              # pede confirmação
@@ -48,9 +115,9 @@ terraform -chdir=platform/terraform apply tfplan              # pede confirmaç�
 
 Confira no `plan`, antes do `apply`:
 
-- O nome dos ambientes customizados do projeto (`pyapp-QA`, `pyapp-DEPS`, `pyapp-CACHE`). Se a plataforma usar outro formato, ajuste `local.env` em `platform/terraform/project.tf`.
-- O ciclo de vida `DEV → pyapp-QA → PROD`. Na plataforma, cada ambiente do projeto também é um estágio: o `pyapp-QA` nasce do ambiente customizado, e DEV e PROD são globais. Se o provider recusar o ciclo, monte-o na tela Stages & Lifecycle.
-- As Cleanup Policies (`pyapp-cleanup-*`): só nos repositórios de DEV e no `pyapp-docker-cache-local`, nunca em QA, PROD e `pyapp-pypi-release-local`. Confira se a plataforma aceita o nome com o prefixo do projeto. Numa política de projeto, o provider exige `included_projects` vazio.
+- O nome dos ambientes customizados do projeto (`${P}-QA`, `${P}-DEPS`, `${P}-CACHE`). Se a plataforma usar outro formato, ajuste `local.env` em `platform/terraform/project.tf`.
+- O ciclo de vida `DEV → ${P}-QA → PROD`. Na plataforma, cada ambiente do projeto também é um estágio: o `${P}-QA` nasce do ambiente customizado, e DEV e PROD são globais. Se o provider recusar o ciclo, monte-o na tela Stages & Lifecycle.
+- As Cleanup Policies (`${P}-cleanup-*`): só nos repositórios de DEV e no `${P}-docker-cache-local`, nunca em QA, PROD e `${P}-pypi-release-local`. Confira se a plataforma aceita o nome com o prefixo do projeto. Numa política de projeto, o provider exige `included_projects` vazio.
 
 As Cleanup Policies nascem inativas, porque a API recusa criar política ativa. Depois do primeiro `apply`, confira na tela Cleanup Policies os critérios disponíveis no trial (idade, último download e versões a manter) e ligue as políticas com um segundo `apply`, com confirmação:
 
@@ -64,11 +131,11 @@ O provider não deixa combinar idade com `keep_last_n_versions`. As políticas u
 
 | Passo | Onde | Detalhe |
 | --- | --- | --- |
-| Enforce Strict Tag Overwrite | Administration → Artifactory Settings → Packages Settings, seção "Docker, OCI, HelmOCI" | Liga a imutabilidade de tags. O `pyapp-docker-cache-local` continua regravável pelo papel `ci-cache`. |
+| Enforce Strict Tag Overwrite | Administration → Artifactory Settings → Packages Settings, seção "Docker, OCI, HelmOCI" | Liga a imutabilidade de tags. O `${P}-docker-cache-local` continua regravável pelo papel `ci-cache`. |
 | Chave `pyapp-rb` | Administration → Keys Management | Par de chaves para assinar o Release Bundle. Se precisar gerar o par na sua máquina para enviar, gere numa pasta temporária fora do repositório e apague a chave privada logo depois do envio (`shred -u`). Ela nunca entra no Git. |
-| Frogbot | Documentação do Frogbot v3 | O Terraform cria o `pyapp-frogbot`, indexado e com Deploy para o PR. Mesmo assim, o trial responde 403 ao envio dos resultados do Frogbot: a partir da 3.7 ele pede token com Xray Admin e Catalog Admin, e o Catalog está bloqueado no trial. Por isso o passo do Frogbot nos workflows tem `continue-on-error` e só deixa um aviso; os portões do PR são o `jf audit` e o `candidate-image`. |
+| Frogbot | Documentação do Frogbot v3 | O Terraform cria o `${P}-frogbot`, indexado e com Deploy para o PR. Mesmo assim, o trial responde 403 ao envio dos resultados do Frogbot: a partir da 3.7 ele pede token com Xray Admin e Catalog Admin, e o Catalog está bloqueado no trial. Por isso o passo do Frogbot nos workflows tem `continue-on-error` e só deixa um aviso; os portões do PR são o `jf audit` e o `candidate-image`. |
 | Claims do token OIDC | GitHub Actions | Veja a seção 4 antes de confiar nos mapeamentos. |
-| Chart Helm em `pyapp-helm-local` | Máquina local, com `.env` e token de quem publica | Seção 5. O CI não publica o chart. |
+| Chart Helm em `${P}-helm-local` | Máquina local, com `.env` e token de quem publica | Seção 5. O CI não publica o chart. |
 | Variáveis e ambientes do GitHub | GitHub | Seção 5. |
 | MCP Server da JFrog | Integrations → MCP Server → Set Up | Configure no Claude Code e teste a pergunta do bloco 8 do `docs/demo.md`. |
 
@@ -91,9 +158,10 @@ Os mapeamentos em `platform/terraform/oidc.tf` casam `repository` e `job_workflo
 ## 5. GitHub: variáveis e ambientes
 
 ```bash
-gh variable set JF_URL --body "https://<servidor>.jfrog.io"
-gh variable set JF_HOST --body "<servidor>.jfrog.io"
-gh variable set JF_OIDC_PROVIDER --body "github-pyapp"
+gh variable set PYAPP_PROJECT --body "<chave>"                    # a sua chave: sem ela, os workflows usam pyapp
+gh variable set JF_OIDC_PROVIDER --body "github-<chave>"
+gh variable set JF_URL --body "https://<servidor>.jfrog.io"      # dispensável se a organização já tem JF_URL
+gh variable set JF_HOST --body "<servidor>.jfrog.io"             # idem para JF_HOST
 gh variable set PYAPP_CHART_VERSION --body "<versão do Chart.yaml publicada>"
 ```
 
@@ -112,11 +180,11 @@ Mudou o chart? Suba a `version` do `Chart.yaml`, publique de novo e atualize `PY
 Ambientes, em Settings → Environments:
 
 - `qa`: sem aprovação.
-- `prod`: revisores obrigatórios com quem tem o papel Release Manager. Fork público tem revisores obrigatórios em qualquer plano do GitHub; num fork privado, eles exigem plano pago.
+- `prod`: revisores obrigatórios com quem tem o papel Release Manager. Repositório público tem revisores obrigatórios em qualquer plano do GitHub; num repositório privado, eles exigem plano pago.
 
 Nenhum segredo do GitHub é necessário para os workflows: todos autenticam por OIDC.
 
-Os workflows agendados `pyapp-frogbot-scan` (diário) e `pyapp-image-rebuild` (semanal) estão desligados no fork desde o `docs/demo.md`. Depois das variáveis e do Terraform, religue o Frogbot. O rebuild fica desligado até o bloco 7 da demonstração:
+Os workflows agendados `pyapp-frogbot-scan` (diário) e `pyapp-image-rebuild` (semanal) estão desligados no seu repositório desde o `docs/demo.md`. Depois das variáveis e do Terraform, religue o Frogbot. O rebuild fica desligado até o bloco 7 da demonstração:
 
 ```bash
 gh workflow list --all                    # confira o estado
@@ -157,23 +225,24 @@ Faça esta seção **depois do passo 5 da seção 8**: o teste precisa de uma im
    tools/xray-webhook-relay/run-demo.sh log
    ```
 
-3. Aplique o Terraform com o endereço impresso (pede confirmação). O plano mostra a criação do webhook `pyappRebuildRelay` e a alteração da política `pyapp-security-prod`; a watch `pyapp-prod` não pode aparecer:
+3. Aplique o Terraform com o endereço impresso (pede confirmação). O plano mostra a criação do webhook `${P}RebuildRelay` e a alteração da política `${P}-security-prod`; a watch `${P}-prod` não pode aparecer:
 
    ```bash
    terraform -chdir=platform/terraform apply -var xray_block=true -var prod_watch_active=false \
      -var relay_url='https://<endereço impresso>.trycloudflare.com/xray'
    ```
 
-4. Provoque uma violação **sem usar a watch `pyapp-prod`**: violação que já existe não gera webhook de novo, e a da `pyapp-prod` fica para o bloco 7. Crie uma watch temporária no `pyapp-docker-qa-local` com a política `pyapp-security-prod` e aplique-a ao conteúdo existente (grava no trial). Ela precisa de uma imagem com violação em QA, como a `1.4.3-1` da seção 8:
+4. Provoque uma violação **sem usar a watch `${P}-prod`**: violação que já existe não gera webhook de novo, e a da `${P}-prod` fica para o bloco 7. Crie uma watch temporária no `${P}-docker-qa-local` com a política `${P}-security-prod` e aplique-a ao conteúdo existente (grava no trial). Ela precisa de uma imagem com violação em QA, como a `1.4.3-1` da seção 8:
 
    ```bash
-   jf xr curl -s -X POST "/api/v2/watches?projectKey=pyapp" -H 'Content-Type: application/json' -d '{
-     "general_data": {"name": "pyapp-relay-test", "description": "Temporary: relay payload capture", "active": true},
-     "project_resources": {"resources": [{"type": "repository", "name": "pyapp-docker-qa-local", "bin_mgr_id": "default",
-       "repo_type": "local", "filters": [{"type": "regex", "value": ".*"}]}]},
-     "assigned_policies": [{"name": "pyapp-security-prod", "type": "security"}]}'
-   jf xr curl -s -X POST "/api/v1/applyWatch?projectKey=pyapp" -H 'Content-Type: application/json' \
-     -d '{"watch_names": ["pyapp-relay-test"], "date_range": {"start_date": "2026-01-01T00:00:00Z", "end_date": "2099-01-01T00:00:00Z"}}'
+   WATCH=$(jq -nc --arg p "$P" '{
+     general_data: {name: "\($p)-relay-test", description: "Temporary: relay payload capture", active: true},
+     project_resources: {resources: [{type: "repository", name: "\($p)-docker-qa-local", bin_mgr_id: "default",
+       repo_type: "local", filters: [{type: "regex", value: ".*"}]}]},
+     assigned_policies: [{name: "\($p)-security-prod", type: "security"}]}')
+   jf xr curl -s -X POST "/api/v2/watches?projectKey=$P" -H 'Content-Type: application/json' -d "$WATCH"
+   jf xr curl -s -X POST "/api/v1/applyWatch?projectKey=$P" -H 'Content-Type: application/json' \
+     -d "$(jq -nc --arg w "${P}-relay-test" '{watch_names: [$w], date_range: {start_date: "2026-01-01T00:00:00Z", end_date: "2099-01-01T00:00:00Z"}}')"
    docker logs --since 5m pyapp-xray-relay | grep -v /health    # esperado: POST /xray 202 e "captured payload"
    ```
 
@@ -182,7 +251,7 @@ Faça esta seção **depois do passo 5 da seção 8**: o teste precisa de uma im
 
    ```bash
    (cd tools/xray-webhook-relay && python3 -I -c 'import json,sys,glob; sys.path.insert(0,"."); from relay.parser import extract_event; print(extract_event(json.load(open(sorted(glob.glob("captures/*.json"))[-1]))))')
-   jf xr curl -s -X DELETE "/api/v2/watches/pyapp-relay-test?projectKey=pyapp"
+   jf xr curl -s -X DELETE "/api/v2/watches/${P}-relay-test?projectKey=$P"
    ```
 
    O esperado é um `Event` com a versão do app, as CVEs e `package` vazio ou com o nome de uma biblioteca. Se vier `None`, o formato mudou em relação à fixture real `tests/fixtures/xray-violation.real.json`: use o disparo manual do bloco 7 e avise os mantenedores do repositório original, com o payload anonimizado.
@@ -193,7 +262,7 @@ Faça esta seção **depois do passo 5 da seção 8**: o teste precisa de uma im
    docker rm -f pyapp-xray-relay pyapp-relay-tunnel
    ```
 
-7. Para o modo de envio, no bloco 7: crie um token fine-grained do GitHub só com Contents: write no seu fork. Os comandos estão no `docs/demo.md`, bloco 7.
+7. Para o modo de envio, no bloco 7: crie um token fine-grained do GitHub só com Contents: write no seu repositório, e em nenhum outro da organização. Os comandos estão no `docs/demo.md`, bloco 7.
 8. Reserva: disparo manual do `pyapp-image-rebuild`.
 
 O endereço do túnel muda a cada execução. Reaplique o Terraform com o novo `relay_url` no dia da demo.
@@ -211,14 +280,14 @@ A demonstração precisa de quatro cenas prontas antes de começar:
 
 Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso o bloqueio é desligado e religado de forma explícita e registrada. **Cada comando que muda o trial, o GitHub ou o Git remoto (`terraform apply`, `gh`, `git push`, tag, workflow) pede confirmação de quem executa.** Registre na seção 10 cada passo, os valores escolhidos e a data.
 
-1. **Biblioteca:** rode `jf audit --project=pyapp --requirements-file=requirements-dev.lock` com versões antigas do urllib3 (ou de outra dependência do app) e escolha uma com CVE High ou maior e versão de correção dentro das faixas do `pyproject.toml`.
-2. **Base antiga:** escolha o digest de uma tag de patch antiga da mesma linha, como `python:3.13.<patch antigo>-slim`, puxada por `pyapp-docker`:
+1. **Biblioteca:** rode `jf audit --project=$P --requirements-file=requirements-dev.lock` com versões antigas do urllib3 (ou de outra dependência do app) e escolha uma com CVE High ou maior e versão de correção dentro das faixas do `pyproject.toml`.
+2. **Base antiga:** escolha o digest de uma tag de patch antiga da mesma linha, como `python:3.13.<patch antigo>-slim`, puxada por `${P}-docker`:
 
    ```bash
-   docker buildx imagetools inspect <JF_HOST>/pyapp-docker/python:3.13.<patch>-slim
+   docker buildx imagetools inspect <JF_HOST>/${P}-docker/python:3.13.<patch>-slim
    ```
 
-3. **Portões em modo aviso e rebuild parado** (com confirmação; o `pyapp-image-rebuild` já está desligado desde o fork, confira com `gh workflow list --all`). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
+3. **Portões em modo aviso e rebuild parado** (com confirmação; o `pyapp-image-rebuild` já está desligado desde a criação do repositório, confira com `gh workflow list --all`). As políticas continuam gerando violações, mas não barram. A agenda e os merges em `main` (o `rebuild.yml` também dispara quando o `requirements.lock` muda em `main`) não geram imagem nova antes da hora:
 
    ```bash
    terraform -chdir=platform/terraform apply -var xray_block=false -var prod_watch_active=false
@@ -228,7 +297,7 @@ Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso 
    Use `-var` em todo `plan` e `apply` da preparação, ou exporte `TF_VAR_xray_block=false` e `TF_VAR_prod_watch_active=false` **desde que o `terraform.tfvars` não defina essas duas variáveis**: o `terraform.tfvars` vale mais que `TF_VAR_*`, e só `-var` vale mais que ele. Um apply sem os valores volta ao padrão (`true`) e religa o bloqueio. Por isso o `terraform.tfvars.example` não traz essas duas variáveis: não as acrescente ao seu `terraform.tfvars`. Confira no Xray:
 
    ```bash
-   jf xr curl -sS /api/v2/policies/pyapp-security | jq -c '.rules[].actions'   # esperado: {}
+   jf xr curl -sS /api/v2/policies/${P}-security | jq -c '.rules[].actions'   # esperado: {}
    ```
 
    Se vier `{"fail_build":true}`, rode o apply de novo com `-var xray_block=false`.
@@ -274,7 +343,7 @@ Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso 
 
 Conferência rápida das cenas antes da demo:
 
-- `1.4.2-1` em `pyapp-docker-prod-local` e `1.4.3-1` em `pyapp-docker-qa-local` (aba Packages).
+- `1.4.2-1` em `${P}-docker-prod-local` e `1.4.3-1` em `${P}-docker-qa-local` (aba Packages).
 - `main` com versão 1.5.0 no `pyproject.toml` e sem a tag `v1.5.0` (`git ls-remote --tags origin`).
 - PR vulnerável aberto, com os jobs `checks` e `candidate-image` reprovados.
 - `xray_block=true`, `prod_watch_active=false` e `pyapp-image-rebuild` desligado.
@@ -282,7 +351,8 @@ Conferência rápida das cenas antes da demo:
 ## 9. Checklist (spec §11)
 
 - [ ] Fork pronto, como pede o `docs/demo.md`: `gh repo set-default` apontando para ele, Actions ligado e agendados desligados.
-- [ ] `GH_REPO` e `github_repository` com o nome do fork; trial próprio.
+- [ ] Seção 0.1 feita: chave livre e gravada em `JFROG_CLI_BUILD_PROJECT`, `project_key` e `PYAPP_PROJECT`; `JF_OIDC_PROVIDER` = `github-<chave>`; `GH_REPO` e `github_repository` com o seu repositório.
+- [ ] `plan` sem nenhum recurso de outra chave; estado do Terraform só seu.
 - [ ] E-mail da conta do trial verificado e validade do trial conferida.
 - [ ] Terraform aplicado e passos da seção 3 feitos; Cleanup Policies ligadas.
 - [ ] Claims do token OIDC conferidas.
@@ -290,7 +360,7 @@ Conferência rápida das cenas antes da demo:
 - [ ] Variáveis e ambientes do GitHub criados, inclusive `PYAPP_CHART_VERSION`; revisores do `prod` confirmados.
 - [ ] `pyapp-frogbot-scan` religado; `pyapp-image-rebuild` desligado até o bloco 7.
 - [ ] Relay hospedado e webhook testado com payload real; parser ajustado.
-- [ ] Chart publicado em `pyapp-helm-local`; deploy testado pelo `pyapp-promote` em QA e volta de versão testada com o `pyapp-deploy` em QA.
+- [ ] Chart publicado em `${P}-helm-local`; deploy testado pelo `pyapp-promote` em QA e volta de versão testada com o `pyapp-deploy` em QA.
 - [ ] Quatro cenas da seção 8 prontas: 1.4.2-1 em PROD, 1.4.3-1 em QA, commit da 1.5.0 em `main` sem tag e PR vulnerável aberto.
 - [ ] MCP Server configurado no Claude Code e pergunta do bloco 8 testada.
 - [ ] Caches dos remotes aquecidos na véspera e, se for apresentar, execução completa gravada como reserva.
@@ -299,6 +369,7 @@ Conferência rápida das cenas antes da demo:
 
 | Data | Passo | Valor escolhido ou resultado |
 | --- | --- | --- |
+| | 0.1 Chave de projeto e repositório | `<chave>`, `<dono>/<repo>` |
 | | | |
 
 ## 11. Valores de referência e problemas conhecidos
@@ -316,7 +387,11 @@ Resultados da preparação completa feita em 14 e 15/12/2026, num trial Enterpri
 
 | Sintoma | Causa | O que fazer |
 | --- | --- | --- |
-| O apply religou o Fail Build da `pyapp-security` | `xray_block` no `terraform.tfvars`, que vale mais que `TF_VAR_*` | Tire a variável do `terraform.tfvars` e use `-var` em todo apply (seção 8, passo 3) |
+| O workflow tenta resolver ou publicar em `pyapp-*` e recebe 403 | Falta a variável `PYAPP_PROJECT` no seu repositório, e o workflow caiu na chave padrão `pyapp`. O token OIDC só tem papéis no seu projeto, por isso a JFrog recusa | `gh variable set PYAPP_PROJECT --body "<chave>"` (seção 0.1) e rode o workflow de novo |
+| `invalid JFrog project key` | Chave fora do formato: maiúscula, hífen, começa por dígito ou tem mais de 32 caracteres | Escolha outra chave e refaça a seção 0.1 |
+| A troca de token OIDC falha com provedor não encontrado, ou 401/403 logo no `setup-jfrog-cli` | `JF_OIDC_PROVIDER` diferente de `github-<chave>`, ou `github_repository` do Terraform diferente do seu repositório | Confira os dois valores da seção 0.1 e reaplique o Terraform se o `github_repository` mudou |
+| O `plan` quer criar `pyapp-*` ou destruir recursos de outra chave | `terraform.tfvars` sem `project_key`, ou estado de outra pessoa na pasta | Pare. Corrija o `project_key` ou use o seu próprio estado (seção 0.1) |
+| O apply religou o Fail Build da `${P}-security` | `xray_block` no `terraform.tfvars`, que vale mais que `TF_VAR_*` | Tire a variável do `terraform.tfvars` e use `-var` em todo apply (seção 8, passo 3) |
 | `pip-compile` diz "from versions: none" | Índice respondendo 401: `JF_USER` com o e-mail, ou `read -rs` colado junto com outras linhas | Use o nome de usuário da plataforma e digite o `read -rs JF_TOKEN` numa linha sozinha |
 | `pip-compile --upgrade` demora vários minutos | O pip-tools baixa todos os arquivos de cada versão para calcular os hashes | Espere; o resultado não muda. Prefira `--upgrade-package` quando der |
 | `gh workflow enable` diz "could not find any workflows" | Workflow de fork no estado `disabled_fork` | `gh api -X PUT 'repos/{owner}/{repo}/actions/workflows/<arquivo>.yml/enable'` |

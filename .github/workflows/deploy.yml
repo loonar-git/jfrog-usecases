@@ -14,7 +14,7 @@ permissions:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
-  JFROG_CLI_BUILD_PROJECT: pyapp
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
   CHART_VERSION: ${{ vars.PYAPP_CHART_VERSION }}
 jobs:
   deploy:

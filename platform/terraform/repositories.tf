@@ -108,8 +108,7 @@ resource "artifactory_local_helmoci_repository" "helm" {
   description          = "Helm chart (OCI), published by hand during preparation (ci/publish-chart.sh)"
   project_key          = project_project.pyapp.key
   project_environments = [local.env.deps]
-  # Not indexed: the xray provider has no HelmOCI type for xray_binary_manager_repos, and an
-  # indexed repository outside that list flips at every apply
+  # Not indexed: the chart has no dependencies for Xray to scan
   xray_index = false
   depends_on = [project_environment.custom]
 }

@@ -32,7 +32,7 @@ env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
   JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # second exchange of jf_build_scan (ci/lib.sh)
-  JFROG_CLI_BUILD_PROJECT: pyapp
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
   CHART_VERSION: ${{ vars.PYAPP_CHART_VERSION }}
 jobs:
   promote:

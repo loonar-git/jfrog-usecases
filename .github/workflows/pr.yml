@@ -10,7 +10,7 @@ concurrency:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
-  JFROG_CLI_BUILD_PROJECT: pyapp
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -31,9 +31,9 @@ jobs:
         with:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
           disable-auto-build-publish: "true"
-      - name: Dependencies through pyapp-pypi
+      - name: Dependencies through <project>-pypi
         run: |
-          jf pip-config --repo-resolve=pyapp-pypi
+          jf pip-config --repo-resolve="${JFROG_CLI_BUILD_PROJECT}-pypi"
           jf pip install --require-hashes -r requirements-dev.lock
       - name: Lint and tests
         run: |
@@ -72,11 +72,11 @@ jobs:
           # SARIF with no runs (jf audit writes "runs": [] when there is nothing to report).
           # --requirements-file: without it, jf audit resolves pyproject.toml (latest versions in the
           # ranges) instead of the lock. The dev lock contains the runtime one and pins pip.
-          jf audit --project=pyapp --requirements-file=requirements-dev.lock --format=sarif > reports/jf-audit.sarif || true
+          jf audit --project="$JFROG_CLI_BUILD_PROJECT" --requirements-file=requirements-dev.lock --format=sarif > reports/jf-audit.sarif || true
           if jq -e '(.runs | length) > 0' reports/jf-audit.sarif > /dev/null 2>&1; then
             echo "sarif=yes" >> "$GITHUB_OUTPUT"
           fi
-          jf audit --project=pyapp --requirements-file=requirements-dev.lock
+          jf audit --project="$JFROG_CLI_BUILD_PROJECT" --requirements-file=requirements-dev.lock
       - if: always() && steps.audit.outputs.sarif == 'yes'
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
@@ -119,7 +119,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Wheel
         run: |
-          jf pip-config --repo-resolve=pyapp-pypi
+          jf pip-config --repo-resolve="${JFROG_CLI_BUILD_PROJECT}-pypi"
           jf pip install --require-hashes -r requirements-dev.lock
           P=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           echo "APP_VERSION=$P" >> "$GITHUB_ENV"
@@ -130,7 +130,7 @@ jobs:
           JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
         run: ./ci/build-image.sh "pyapp:${APP_VERSION}-${IMAGE_REV}"
       - name: Xray scan of the candidate image (fails the job if a policy blocks)
-        run: jf docker scan "pyapp:${APP_VERSION}-${IMAGE_REV}" --project=pyapp
+        run: jf docker scan "pyapp:${APP_VERSION}-${IMAGE_REV}" --project="$JFROG_CLI_BUILD_PROJECT"
 
   frogbot:
     runs-on: ubuntu-latest
@@ -148,8 +148,8 @@ jobs:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
         env:
           JF_URL: ${{ vars.JF_URL }}
-          JF_PROJECT_KEY: pyapp
+          JF_PROJECT_KEY: ${{ env.JFROG_CLI_BUILD_PROJECT }}
           JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Frogbot warning
         if: steps.frogbot.outcome == 'failure'
-        run: echo "::warning title=Frogbot::Frogbot failed. The trial refuses the upload of its results to pyapp-frogbot (403; Frogbot 3.7+ needs Xray Admin and Catalog Admin). The gates are jf audit and candidate-image."
+        run: echo "::warning title=Frogbot::Frogbot failed. The trial refuses the upload of its results to ${JFROG_CLI_BUILD_PROJECT}-frogbot (403; Frogbot 3.7+ needs Xray Admin and Catalog Admin). The gates are jf audit and candidate-image."

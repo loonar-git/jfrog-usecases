@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
 jobs:
   scan-repository:
     runs-on: ubuntu-latest
@@ -23,9 +25,9 @@ jobs:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
         env:
           JF_URL: ${{ vars.JF_URL }}
-          JF_PROJECT_KEY: pyapp
+          JF_PROJECT_KEY: ${{ env.JFROG_CLI_BUILD_PROJECT }}
           JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JF_GIT_BASE_BRANCH: main
       - name: Frogbot warning
         if: steps.frogbot.outcome == 'failure'
-        run: echo "::warning title=Frogbot::Frogbot failed. The trial refuses the upload of its results to pyapp-frogbot (403; Frogbot 3.7+ needs Xray Admin and Catalog Admin). Fix PRs may not be opened."
+        run: echo "::warning title=Frogbot::Frogbot failed. The trial refuses the upload of its results to ${JFROG_CLI_BUILD_PROJECT}-frogbot (403; Frogbot 3.7+ needs Xray Admin and Catalog Admin). Fix PRs may not be opened."

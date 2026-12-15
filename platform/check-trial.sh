@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # platform/check-trial.sh — tests on the trial what decides plan B (spec section 6).
-# WRITES TO THE TRIAL: build pyapp-check and path check/ of the DEV and QA repositories.
+# WRITES TO THE TRIAL: build pyapp-check and path check/ of the DEV and QA repositories of the
+# project in JFROG_CLI_BUILD_PROJECT (default pyapp).
 # Needs: jf configured (jf login) with an admin or project-admin token, Terraform of phase 2
 # applied and the pyapp-rb signing key created in Keys Management.
 # Result: reports/check-trial-<timestamp>.md (git-ignored); copy it to docs/progresso.md.
@@ -9,7 +10,6 @@ cd "$(dirname "$0")/.." || exit 1
 # shellcheck source=ci/lib.sh
 source ci/lib.sh
 
-P=pyapp
 B=pyapp-check
 N="$(date +%Y%m%d%H%M%S)"
 mkdir -p reports
@@ -36,14 +36,14 @@ step1() {
   openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/evd.key" 2>/dev/null
   openssl ec -in "$tmp/evd.key" -pubout -out "$tmp/evd.pub" 2>/dev/null
   echo "check $N" > "$tmp/evidence-subject.txt"
-  jf rt upload "$tmp/evidence-subject.txt" "$P-generic-dev-local/check/$N/" --flat --project=$P || return 1
+  jf rt upload "$tmp/evidence-subject.txt" "$P-generic-dev-local/check/$N/" --flat --project="$P" || return 1
   printf '{"check":"%s","result":"passed"}\n' "$N" > "$tmp/predicate.json"
   jf evd create --predicate "$tmp/predicate.json" \
     --predicate-type "https://in-toto.io/attestation/test-result/v0.1" \
     --subject-repo-path "$P-generic-dev-local/check/$N/evidence-subject.txt" \
-    --key "$tmp/evd.key" --project=$P || return 1
+    --key "$tmp/evd.key" --project="$P" || return 1
   jf evd verify --subject-repo-path "$P-generic-dev-local/check/$N/evidence-subject.txt" \
-    --public-keys "$tmp/evd.pub" --project=$P
+    --public-keys "$tmp/evd.pub" --project="$P"
 }
 if out=$(step1 2>&1); then record "1. jf evd create + verify" PASS "evidence created and verified"
 else record "1. jf evd create + verify" FAIL "$(why "$out") -> adopt plan B"; fi
@@ -63,12 +63,12 @@ with zipfile.ZipFile(d / f"{name}-py3-none-any.whl", "w") as z:
     z.writestr(f"{name}.dist-info/WHEEL", "Wheel-Version: 1.0\nGenerator: check\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
     z.writestr(f"{name}.dist-info/RECORD", "")
 PY
-  jf rt upload "$tmp/check.txt" "$P-generic-dev-local/check/$N/" --flat --build-name=$B --build-number="$N" --project=$P || return 1
+  jf rt upload "$tmp/check.txt" "$P-generic-dev-local/check/$N/" --flat --build-name=$B --build-number="$N" --project="$P" || return 1
   jf rt upload "$tmp/pyapp_check-0.0.1-py3-none-any.whl" "$P-pypi-dev-local/check/$N/" --flat \
-    --build-name=$B --build-number="$N" --project=$P || return 1
-  jf rt build-publish $B "$N" --project=$P || return 1
+    --build-name=$B --build-number="$N" --project="$P" || return 1
+  jf rt build-publish $B "$N" --project="$P" || return 1
   for t in generic pypi; do
-    jf rt copy "$P-$t-dev-local/(*)" "$P-$t-qa-local/{1}" --build="$B/$N" --project=$P --fail-no-op || return 1
+    jf rt copy "$P-$t-dev-local/(*)" "$P-$t-qa-local/{1}" --build="$B/$N" --project="$P" --fail-no-op || return 1
   done
   jf rt curl -sS --fail -XPOST -H "Content-Type: application/json" \
     "/api/build/promote/$B/$N?project=$P" -d '{"status":"QA","comment":"check-trial"}' > /dev/null || return 1
@@ -86,7 +86,7 @@ else record "2. promotion (copy by build + status)" FAIL "$(why "$out") -> adjus
 step3() {
   jf_require_flags "release-bundle-create" --spec --signing-key --project || return 1
   printf '{"files":[{"build":"%s/%s","project":"%s"}]}\n' "$B" "$N" "$P" > "$tmp/rb-spec.json"
-  jf release-bundle-create $B "0.0.1-$N" --spec="$tmp/rb-spec.json" --signing-key=pyapp-rb --project=$P
+  jf release-bundle-create $B "0.0.1-$N" --spec="$tmp/rb-spec.json" --signing-key=pyapp-rb --project="$P"
 }
 if out=$(step3 2>&1); then record "3. release-bundle-create" PASS "bundle $B 0.0.1-$N signed with pyapp-rb"
 else record "3. release-bundle-create" FAIL "$(why "$out")"; fi
@@ -94,7 +94,7 @@ else record "3. release-bundle-create" FAIL "$(why "$out")"; fi
 # --- 4. Build scan -------------------------------------------------------------------------
 step4() {
   jf_require_flags "build-scan" --project --fail || return 1
-  jf build-scan $B "$N" --project=$P --fail=false
+  jf build-scan $B "$N" --project="$P" --fail=false
 }
 if out=$(step4 2>&1); then record "4. build-scan" PASS "scan finished"
 else record "4. build-scan" FAIL "$(why "$out")"; fi
@@ -117,7 +117,7 @@ if [ "$del" = "y" ]; then
   for r in generic-dev generic-qa pypi-dev pypi-qa; do
     jf rt delete "$P-$r-local/check/$N/" --quiet || true
   done
-  jf rt build-discard $B --max-builds=0 --delete-artifacts=false --project=$P || true
-  jf release-bundle-delete-local $B "0.0.1-$N" --quiet --project=$P || true
+  jf rt build-discard $B --max-builds=0 --delete-artifacts=false --project="$P" || true
+  jf release-bundle-delete-local $B "0.0.1-$N" --quiet --project="$P" || true
   echo "Cleanup requested; check the platform UI."
 fi

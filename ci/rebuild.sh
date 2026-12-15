@@ -24,7 +24,7 @@ gh_output "lock_changed=false"
 revs() {
   local r
   for r in dev qa prod; do
-    jf rt search "pyapp-docker-$r-local/pyapp/${APP_VERSION}-*/manifest.json" | jq -r '.[].path'
+    jf rt search "${P}-docker-$r-local/pyapp/${APP_VERSION}-*/manifest.json" | jq -r '.[].path'
   done | sed -E 's|^([^/]+)/pyapp/[^/]+-([0-9]+)/manifest\.json$|\2 \1|' | sort -n
 }
 N=""; REPO=""
@@ -32,14 +32,14 @@ read -r N REPO < <(revs | tail -1) || true
 [ -n "$N" ] || die "no image of ${APP_VERSION} published"
 REF="$REG/$REPO/pyapp:${APP_VERSION}-${N}"
 export IMAGE_REV=$((N + 1))
-CAND="$REG/pyapp-docker-dev-local/pyapp:${APP_VERSION}-${IMAGE_REV}"
+CAND="$REG/${P}-docker-dev-local/pyapp:${APP_VERSION}-${IMAGE_REV}"
 echo "Reference: $REF  Candidate: $CAND"
 
 # 2. Same wheel as the release, from the release repository (no republication)
 rm -rf dist && mkdir dist
-jf rt download "pyapp-pypi-release-local/pyapp/${APP_VERSION}/*.whl" dist/ --flat
+jf rt download "${P}-pypi-release-local/pyapp/${APP_VERSION}/*.whl" dist/ --flat
 compgen -G "dist/pyapp-${APP_VERSION}-py3-none-any.whl" > /dev/null \
-  || die "wheel pyapp-${APP_VERSION} not found in pyapp-pypi-release-local"
+  || die "wheel pyapp-${APP_VERSION} not found in ${P}-pypi-release-local"
 
 # 3. Lock rebuilt through Artifactory, within the ranges of pyproject.toml
 before=$(sha256sum requirements.lock requirements-dev.lock)
@@ -95,7 +95,7 @@ versao=$(curl -fsS http://127.0.0.1:8080/version)
 
 # 7. Policies, push and properties, as in the release; lock and changes to Generic
 ./ci/publish-image.sh "$CAND"
-D="pyapp-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
+D="${P}-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
 jf rt upload requirements.lock "$D/"
 jf rt upload mudancas.txt "$D/"
 

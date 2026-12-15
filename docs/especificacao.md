@@ -104,7 +104,9 @@ Pendência: o Launcher pede a verificação do e-mail da conta "para liberar ace
 
 ## 3. Arquitetura no Artifactory
 
-Tudo fica num projeto `pyapp`, com repositórios separados por tecnologia e maturidade, no padrão `<projeto>-<tecnologia>-<maturidade>-<locator>` que a JFrog recomenda. O CI resolve dependências só pelo Artifactory (virtuais para PyPI e Docker, remotes para Debian) e publica só em repositórios locais.
+Tudo fica num projeto `pyapp`, com repositórios separados por tecnologia e maturidade, no padrão `<projeto>-<tecnologia>-<maturidade>-<locator>` que a JFrog recomenda.
+
+> **Instância compartilhada.** `pyapp` é a chave padrão do projeto. Para vários participantes na mesma instância, cada fork usa a própria chave (`project_key` no Terraform, `JFROG_CLI_BUILD_PROJECT` nos scripts e a variável `PYAPP_PROJECT` no CI), e todo nome `pyapp-*` desta especificação que nomeia repositório, política, watch, grupo ou mapeamento OIDC passa a ser `<chave>-*`. Builds, Release Bundles, imagem e workflows mantêm o nome `pyapp`. A indexação do Xray é feita por repositório (`xray_index`), sem a lista global `xray_binary_manager_repos`, que tiraria da indexação os repositórios dos outros projetos. Passo a passo em `docs/preparacao.md`, seção 0.1. O CI resolve dependências só pelo Artifactory (virtuais para PyPI e Docker, remotes para Debian) e publica só em repositórios locais.
 
 ```mermaid
 flowchart LR

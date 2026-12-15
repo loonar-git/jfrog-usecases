@@ -21,7 +21,7 @@ env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
   JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # second exchange of jf_build_scan (ci/lib.sh)
-  JFROG_CLI_BUILD_PROJECT: pyapp
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
 jobs:
   versions:
     runs-on: ubuntu-latest
@@ -73,7 +73,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Tools from the version lock
         run: |
-          jf pip-config --repo-resolve=pyapp-pypi
+          jf pip-config --repo-resolve="${JFROG_CLI_BUILD_PROJECT}-pypi"
           jf pip install --require-hashes -r requirements-dev.lock
       - id: rebuild
         name: Rebuild
