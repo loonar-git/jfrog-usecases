@@ -1,6 +1,6 @@
 # Preparação do ambiente e da demo
 
-Este guia prepara o seu ambiente para reproduzir a demonstração da Plataforma JFrog. Ele vem depois da criação do seu repositório e da escolha da sua chave de projeto, descritas no [docs/demo.md](demo.md), seção "Antes de começar". Quando o checklist da seção 9 estiver completo, volte ao `docs/demo.md` e siga os blocos da apresentação.
+Este guia prepara o seu ambiente para reproduzir a demonstração da Plataforma JFrog. Ele vem depois da criação do seu repositório e da escolha da sua chave de projeto, descritas no [docs/demo.md](demo.md), seção "Antes de começar". Quando o checklist da seção 9 estiver completo, volte ao `docs/demo.md` e siga as seções da apresentação.
 
 Você trabalha no **seu fork** (o seu repositório na organização ou na sua conta) e no **seu projeto JFrog**, identificado pela sua chave `$P`. A instância da JFrog e a organização do GitHub podem ser compartilhadas com outros participantes. Todos os comandos deste guia agem sobre o seu repositório e o seu projeto, nunca sobre o repositório original `loonar-git/jfrog-usecases` nem sobre o projeto de outra pessoa. Os comandos que mudam algo na JFrog, no GitHub ou no Git remoto (`terraform apply`, `gh variable`, `gh workflow`, `git push`, tag) estão indicados: confira cada um antes de rodar. Anote datas e valores escolhidos na tabela da seção 10.
 
@@ -137,7 +137,7 @@ O provider não deixa combinar idade com `keep_last_n_versions`. As políticas u
 | Claims do token OIDC | GitHub Actions | Veja a seção 4 antes de confiar nos mapeamentos. |
 | Chart Helm em `${P}-helm-local` | Máquina local, com `.env` e token de quem publica | Seção 5. O CI não publica o chart. |
 | Variáveis e ambientes do GitHub | GitHub | Seção 5. |
-| MCP Server da JFrog | Integrations → MCP Server → Set Up | Configure no Claude Code e teste a pergunta do bloco 8 do `docs/demo.md`. |
+| MCP Server da JFrog | Integrations → MCP Server → Set Up | Configure no Claude Code e teste a pergunta da seção 8 do `docs/demo.md`. |
 
 ## 4. Conferir as claims do token OIDC
 
@@ -184,7 +184,7 @@ Ambientes, em Settings → Environments:
 
 Nenhum segredo do GitHub é necessário para os workflows: todos autenticam por OIDC.
 
-Os workflows agendados `pyapp-frogbot-scan` (diário) e `pyapp-image-rebuild` (semanal) estão desligados no seu repositório desde o `docs/demo.md`. Depois das variáveis e do Terraform, religue o Frogbot. O rebuild fica desligado até o bloco 7 da demonstração:
+Os workflows agendados `pyapp-frogbot-scan` (diário) e `pyapp-image-rebuild` (semanal) estão desligados no seu repositório desde o `docs/demo.md`. Depois das variáveis e do Terraform, religue o Frogbot. O rebuild fica desligado até a seção 7 do `docs/demo.md`:
 
 ```bash
 gh workflow list --all                    # confira o estado
@@ -201,8 +201,8 @@ platform/check-trial.sh     # pergunta antes de gravar e antes de apagar os dado
 
 Anote o resultado de `reports/check-trial-*.md` na seção 10. Como ler:
 
-- Passo 1 (evidência assinada) falhou: o seu trial não cria evidência. No bloco 5, mostre o build info e o Release Bundle, e trate a evidência como recurso do Enterprise+.
-- Passo 1 passou: o trial cria evidência, mas o projeto ainda não a gera nos pipelines. O bloco 5 segue com build info e Release Bundle.
+- Passo 1 (evidência assinada) falhou: o seu trial não cria evidência. Na seção 5 do `docs/demo.md`, mostre o build info e o Release Bundle, e trate a evidência como recurso do Enterprise+.
+- Passo 1 passou: o trial cria evidência, mas o projeto ainda não a gera nos pipelines. A seção 5 do `docs/demo.md` segue com build info e Release Bundle.
 - Passo 2 (promoção por cópia e status) falhou: o `pyapp-promote` não vai funcionar no seu trial. Registre o erro e avise os mantenedores do repositório original.
 - O teste não cobre a cópia da imagem (`jf rt docker-promote`), porque ainda não há imagem: ela é conferida na primeira promoção para QA, no lançamento da `v1.4.2` (seção 8).
 
@@ -232,7 +232,7 @@ Faça esta seção **depois do passo 5 da seção 8**: o teste precisa de uma im
      -var relay_url='https://<endereço impresso>.trycloudflare.com/xray'
    ```
 
-4. Provoque uma violação **sem usar a watch `${P}-prod`**: violação que já existe não gera webhook de novo, e a da `${P}-prod` fica para o bloco 7. Crie uma watch temporária no `${P}-docker-qa-local` com a política `${P}-security-prod` e aplique-a ao conteúdo existente (grava no trial). Ela precisa de uma imagem com violação em QA, como a `1.4.3-1` da seção 8:
+4. Provoque uma violação **sem usar a watch `${P}-prod`**: violação que já existe não gera webhook de novo, e a da `${P}-prod` fica para a seção 7 do `docs/demo.md`. Crie uma watch temporária no `${P}-docker-qa-local` com a política `${P}-security-prod` e aplique-a ao conteúdo existente (grava no trial). Ela precisa de uma imagem com violação em QA, como a `1.4.3-1` da seção 8:
 
    ```bash
    WATCH=$(jq -nc --arg p "$P" '{
@@ -254,7 +254,7 @@ Faça esta seção **depois do passo 5 da seção 8**: o teste precisa de uma im
    jf xr curl -s -X DELETE "/api/v2/watches/${P}-relay-test?projectKey=$P"
    ```
 
-   O esperado é um `Event` com a versão do app, as CVEs e `package` vazio ou com o nome de uma biblioteca. Se vier `None`, o formato mudou em relação à fixture real `tests/fixtures/xray-violation.real.json`: use o disparo manual do bloco 7 e avise os mantenedores do repositório original, com o payload anonimizado.
+   O esperado é um `Event` com a versão do app, as CVEs e `package` vazio ou com o nome de uma biblioteca. Se vier `None`, o formato mudou em relação à fixture real `tests/fixtures/xray-violation.real.json`: use o disparo manual da seção 7 do `docs/demo.md` e avise os mantenedores do repositório original, com o payload anonimizado.
 6. Desfaça até o dia da demo: remova o webhook e pare o relay.
 
    ```bash
@@ -262,7 +262,7 @@ Faça esta seção **depois do passo 5 da seção 8**: o teste precisa de uma im
    docker rm -f pyapp-xray-relay pyapp-relay-tunnel
    ```
 
-7. Para o modo de envio, no bloco 7: crie um token fine-grained do GitHub só com Contents: write no seu repositório, e em nenhum outro da organização. Os comandos estão no `docs/demo.md`, bloco 7.
+7. Para o modo de envio, na seção 7 do `docs/demo.md`: crie um token fine-grained do GitHub só com Contents: write no seu repositório, e em nenhum outro da organização. Os comandos estão no `docs/demo.md`, seção 7.
 8. Reserva: disparo manual do `pyapp-image-rebuild`.
 
 O endereço do túnel muda a cada execução. Reaplique o Terraform com o novo `relay_url` no dia da demo.
@@ -271,7 +271,7 @@ O endereço do túnel muda a cada execução. Reaplique o Terraform com o novo `
 
 A demonstração precisa de quatro cenas prontas antes de começar:
 
-| Cena | Bloco | Como fica pronta |
+| Cena | Seção do `docs/demo.md` | Como fica pronta |
 | --- | --- | --- |
 | Build ao vivo | 3 | Commit da 1.5.0 em `main`, sem a tag |
 | PR barrado e imagem do PR reprovada | 4 | PR aberto com a biblioteca vulnerável |
@@ -322,7 +322,7 @@ Com o bloqueio ligado, os gates barrariam as versões vulneráveis. Por isso o b
    ```
 
    Depois, promova para PROD pelo `pyapp-promote` (alvo `prod`, com aprovação do Release Manager no ambiente `prod`).
-5. **1.4.3-1 em QA** (com confirmação). Mude só a versão para 1.4.3 no `pyproject.toml`, com os mesmos locks vulneráveis, e crie a tag `v1.4.3`. O lançamento a deixa em QA. **Não promova:** ela é a promoção barrada do bloco 6.
+5. **1.4.3-1 em QA** (com confirmação). Mude só a versão para 1.4.3 no `pyproject.toml`, com os mesmos locks vulneráveis, e crie a tag `v1.4.3`. O lançamento a deixa em QA. **Não promova:** ela é a promoção barrada da seção 6 do `docs/demo.md`.
 
    ```bash
    git commit -am "demo: versão 1.4.3 com os locks vulneráveis"
@@ -337,9 +337,9 @@ Com o bloqueio ligado, os gates barrariam as versões vulneráveis. Por isso o b
    terraform -chdir=platform/terraform apply -var xray_block=true -var prod_watch_active=false
    ```
 
-7. **1.5.0 pronta para o bloco 3** (com confirmação). Num branch a partir de `main`: faça uma mudança visível no app (por exemplo, o `/version` passa a mostrar também a versão do Python, com `platform.python_version()`, e o teste correspondente em `tests/test_app.py`), mude a versão para 1.5.0, refaça os locks com `--upgrade` (sem a versão vulnerável) e inclua `"1.5.0"` em `config/supported-versions.json`, mantendo `"1.4.2"`. Abra um PR: o job `candidate-image` do `pyapp-pr` confirma que a imagem passa no Xray. Faça o merge **sem criar a tag**; a tag `v1.5.0` sai ao vivo no bloco 3. Antes do merge, confirme que o `pyapp-image-rebuild` está desligado (`gh workflow list --all`): ele dispara em todo push em `main` que muda o `requirements.lock`.
+7. **1.5.0 pronta para a seção 3 do `docs/demo.md`** (com confirmação). Num branch a partir de `main`: faça uma mudança visível no app (por exemplo, o `/version` passa a mostrar também a versão do Python, com `platform.python_version()`, e o teste correspondente em `tests/test_app.py`), mude a versão para 1.5.0, refaça os locks com `--upgrade` (sem a versão vulnerável) e inclua `"1.5.0"` em `config/supported-versions.json`, mantendo `"1.4.2"`. Abra um PR: o job `candidate-image` do `pyapp-pr` confirma que a imagem passa no Xray. Faça o merge **sem criar a tag**; a tag `v1.5.0` sai ao vivo na seção 3 do `docs/demo.md`. Antes do merge, confirme que o `pyapp-image-rebuild` está desligado (`gh workflow list --all`): ele dispara em todo push em `main` que muda o `requirements.lock`.
 8. **PR vulnerável** (com confirmação). Num branch a partir de `main`, troque a biblioteca pela versão vulnerável nos dois locks (`--upgrade-package '<biblioteca>==<versão vulnerável>'`) e abra o PR. Com o bloqueio ligado, o `jf audit` do job `checks` e o job `candidate-image` falham. O job `frogbot` não reprova: o trial recusa o envio dos resultados (403) e o job só deixa um aviso. Deixe o PR aberto, sem merge; na demo, rode os jobs de novo para mostrar ao vivo.
-9. **Na demonstração, bloco 7:** o rebuild e a watch de PROD só são ligados ao vivo. Os comandos estão no `docs/demo.md`, bloco 7.
+9. **Na demonstração, seção 7 do `docs/demo.md`:** o rebuild e a watch de PROD só são ligados ao vivo. Os comandos estão no `docs/demo.md`, seção 7.
 
 Conferência rápida das cenas antes da demo:
 
@@ -358,11 +358,11 @@ Conferência rápida das cenas antes da demo:
 - [ ] Claims do token OIDC conferidas.
 - [ ] `platform/check-trial.sh` executado e resultado registrado.
 - [ ] Variáveis e ambientes do GitHub criados, inclusive `PYAPP_CHART_VERSION`; revisores do `prod` confirmados.
-- [ ] `pyapp-frogbot-scan` religado; `pyapp-image-rebuild` desligado até o bloco 7.
+- [ ] `pyapp-frogbot-scan` religado; `pyapp-image-rebuild` desligado até a seção 7 do `docs/demo.md`.
 - [ ] Relay hospedado e webhook testado com payload real; parser ajustado.
 - [ ] Chart publicado em `${P}-helm-local`; deploy testado pelo `pyapp-promote` em QA e volta de versão testada com o `pyapp-deploy` em QA.
 - [ ] Quatro cenas da seção 8 prontas: 1.4.2-1 em PROD, 1.4.3-1 em QA, commit da 1.5.0 em `main` sem tag e PR vulnerável aberto.
-- [ ] MCP Server configurado no Claude Code e pergunta do bloco 8 testada.
+- [ ] MCP Server configurado no Claude Code e pergunta da seção 8 do `docs/demo.md` testada.
 - [ ] Caches dos remotes aquecidos na véspera e, se for apresentar, execução completa gravada como reserva.
 
 ## 10. Registro
@@ -397,5 +397,5 @@ Resultados da preparação completa feita em 14 e 15/12/2026, num trial Enterpri
 | `gh workflow enable` diz "could not find any workflows" | Workflow de fork no estado `disabled_fork` | `gh api -X PUT 'repos/{owner}/{repo}/actions/workflows/<arquivo>.yml/enable'` |
 | Job `frogbot` com aviso de 403 | O trial recusa o envio dos resultados do Frogbot (seção 3) | Nada: o job não reprova o PR |
 | Relay responde 401 ao Xray | `TF_VAR_relay_secret` diferente do `RELAY_SECRET` do relay | Exporte os dois em linhas separadas e reaplique o Terraform (seção 7) |
-| Merge em `main` disparou o rebuild | `pyapp-image-rebuild` ligado e `requirements.lock` mudado | Mantenha o rebuild desligado até o bloco 7 |
+| Merge em `main` disparou o rebuild | `pyapp-image-rebuild` ligado e `requirements.lock` mudado | Mantenha o rebuild desligado até a seção 7 do `docs/demo.md` |
 | Imagem nova reprovada com CVEs de urllib3, msgpack ou setuptools que o app não usa | Bibliotecas embutidas no pip da imagem base | Já corrigido: a imagem final não tem pip e é uma camada só, porque o Xray lê todas as camadas |

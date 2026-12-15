@@ -1,6 +1,6 @@
-# Demonstração: comandos e arquivos por bloco
+# Demonstração: comandos e arquivos por seção
 
-Este guia acompanha os slides do **Guia de demonstração da Plataforma JFrog**, bloco a bloco. Use-o para reproduzir a demonstração no seu ambiente: cada bloco diz quais arquivos abrir, quais telas mostrar e quais comandos rodar, com o resultado esperado.
+Este guia acompanha os slides do **Guia de demonstração da Plataforma JFrog**, seção a seção. Use-o para reproduzir a demonstração no seu ambiente: cada seção diz quais arquivos abrir, quais telas mostrar e quais comandos rodar, com o resultado esperado.
 
 A ordem é sempre a mesma:
 
@@ -8,7 +8,7 @@ A ordem é sempre a mesma:
 2. Crie o seu repositório e escolha a sua chave de projeto (seção "Antes de começar").
 3. Isole a sua sessão e prepare o ambiente com o [docs/preparacao.md](preparacao.md).
 4. Antes de cada apresentação, rode a "Conferência antes de apresentar".
-5. Siga os blocos 1 a 9.
+5. Siga as seções 1 a 9.
 
 Nos exemplos, `<dono>/<repo>` é o seu repositório, por exemplo `<org>/jfrog-usecases-ana`, `$P` é a sua chave de projeto JFrog, por exemplo `ana`, e `$JF_HOST` é o endereço do seu Artifactory, por exemplo `exemplo.jfrog.io`.
 
@@ -35,7 +35,7 @@ Peça ao administrador da organização, uma vez para todos:
 
 - Cada participante como **membro**, com permissão para **criar repositórios** (Settings → Member privileges → Repository creation).
 - **GitHub Actions liberado** para os repositórios da organização, com permissão para usar actions de fora da organização (Settings → Actions → General). Os workflows usam actions da JFrog, do Docker e do GitHub, fixadas por SHA.
-- **Tokens fine-grained aceitos** pela organização (Settings → Personal access tokens), para o relay do bloco 7.
+- **Tokens fine-grained aceitos** pela organização (Settings → Personal access tokens), para o relay da seção 7.
 - Opcional: as variáveis comuns a todos, com visibilidade para todos os repositórios **(muda o ambiente)**:
 
   ```bash
@@ -128,7 +128,7 @@ P="$JFROG_CLI_BUILD_PROJECT"         # a sua chave de projeto: todo comando dest
 echo "$P"                            # confira: a sua chave, nunca a de outro participante
 jf rt ping                           # OK: a JFrog CLI está autenticada (jf login)
 gh repo set-default --view           # o seu repositório
-docker login "$JF_HOST"              # usuário da plataforma e token; só para os blocos 1 e 4
+docker login "$JF_HOST"              # usuário da plataforma e token; só para as seções 1 e 4
 ```
 
 ## Conferência antes de apresentar
@@ -152,7 +152,7 @@ gh workflow list --all                     # pyapp-image-rebuild desligado; pyap
 
 Se algo divergir, refaça o passo correspondente da seção 8 da preparação.
 
-## Bloco 1. Caso de uso (5 min)
+## Seção 1. Caso de uso (5 min)
 
 Slides: riscos que a demonstração ataca, a mesma versão do app em três imagens, os três artefatos ligados entre si.
 
@@ -182,7 +182,7 @@ curl -s localhost:8080/version                              # {"app":"1.4.2","im
 docker rm -f pyapp-demo
 ```
 
-## Bloco 2. Fundação (10 min)
+## Seção 2. Fundação (10 min)
 
 Slides: tudo passa pelo Artifactory; projeto, repositórios por maturidade, CI sem senha fixa, papéis e tags imutáveis.
 
@@ -213,7 +213,7 @@ jf xr curl -s "/api/v2/watches?projectKey=$P" | jq -r '.[].general_data.name'
 
 Telas: Projects, Repositories, Manage Integrations (OIDC), Global Roles e Packages Settings (Enforce Strict Tag Overwrite).
 
-## Bloco 3. Build ao vivo (15 min)
+## Seção 3. Build ao vivo (15 min)
 
 Slides: uma tag gera wheel, lock, imagem e build info; o build sai enxuto, rápido e reproduzível.
 
@@ -237,7 +237,7 @@ gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId -
 
 O lançamento leva de 4 a 6 minutos: testes, wheel, imagem, varredura antes do push, publicação, build info, Release Bundle e promoção para QA.
 
-O número do build é o número da execução do workflow. Guarde-o para os blocos 5 e 6:
+O número do build é o número da execução do workflow. Guarde-o para as seções 5 e 6:
 
 ```bash
 gh run list --workflow release.yml --json number,headBranch -q '.[] | "\(.headBranch) \(.number)"'
@@ -255,7 +255,7 @@ jf rt curl -s "/api/build/pyapp/$N?project=$P" \
 
 Telas: Builds (commit, dependências e artefatos com checksum), Packages e Artifacts.
 
-## Bloco 4. Segurança (20 min)
+## Seção 4. Segurança (20 min)
 
 Slides: as mesmas políticas agem do editor ao cluster; quatro políticas; como o Xray decide.
 
@@ -328,7 +328,7 @@ jq -r '.components[] | select(.name == "urllib3") | "\(.name) \(.version)"' sbom
 
 Telas: Scans List, Watches & Policies, Watch Violations e Reports. O pacote malicioso aparece na imagem de exemplo que o trial oferece.
 
-## Bloco 5. Cadeia e atestação (10 min)
+## Seção 5. Cadeia e atestação (10 min)
 
 Slides: cada versão em produção tem prova de origem e de conteúdo.
 
@@ -356,11 +356,11 @@ jf rt curl -s "/api/build/pyapp/$N?project=$P" | jq -r '.buildInfo.vcs[0] | "\(.
 
 Telas: Builds, Release Lifecycle e aba Evidence dos pacotes. O trial Enterprise X não cria evidência assinada (`jf evd create` pede Enterprise+; preparação, seção 6): mostre o build info e o Release Bundle, e apresente a evidência como recurso do Enterprise+.
 
-## Bloco 6. Promoção e deploy (15 min)
+## Seção 6. Promoção e deploy (15 min)
 
 Slides: a mesma imagem sobe de DEV para PROD, sem novo build.
 
-Os números de build das tags `v1.4.3` e `v1.5.0` saem do mesmo comando do bloco 3:
+Os números de build das tags `v1.4.3` e `v1.5.0` saem do mesmo comando da seção 3:
 
 ```bash
 gh run list --workflow release.yml --json number,headBranch -q '.[] | "\(.headBranch) \(.number)"'
@@ -456,7 +456,7 @@ gh run view <id da execução> --log-failed
 | Mensagem ou sintoma | Causa provável | O que fazer |
 | --- | --- | --- |
 | `jf build-scan` reprova o build | O Xray achou violação numa política do watch | Esperado na `1.4.3-1`. Em outra versão, veja a violação na tela Watch Violations |
-| `error: expected one image in ${P}-docker-<estágio>-local for <build>/<número>` | Número de build errado, ou o build não tem imagem | Confira o número com o `gh run list` do bloco 3 |
+| `error: expected one image in ${P}-docker-<estágio>-local for <build>/<número>` | Número de build errado, ou o build não tem imagem | Confira o número com o `gh run list` da seção 3 |
 | `error: digest not found for <repositório>:<tag>` | A tag não está no estágio, por exemplo um deploy em PROD de imagem que só está em QA | `jf rt search "${P}-docker-<estágio>-local/pyapp/<tag>/manifest.json"`; promova antes de implantar |
 | `error: missing environment variable: CHART_VERSION` | A variável `PYAPP_CHART_VERSION` não existe no seu repositório | Crie-a (preparação, seção 5) |
 | Erro no `helm upgrade` ao baixar o chart | Chart não publicado em `${P}-helm-local`, ou `PYAPP_CHART_VERSION` diferente da versão publicada | Publique o chart ou corrija a variável (preparação, seção 5) |
@@ -465,11 +465,11 @@ gh run view <id da execução> --log-failed
 | `error: deployment runs ..., expected ...` | O Deployment não usa o digest lido | O chart foi alterado; confira `deploy/helm/pyapp/templates/_helpers.tpl` |
 | 403 no status do build ou no `jf build-scan` | O mapeamento OIDC global `${P}-build-scan` ou o grupo `${P}-ci-build-scan` não existem | Reaplique o Terraform (`platform/terraform/oidc.tf`) |
 
-## Bloco 7. Rebuild automático (15 min)
+## Seção 7. Rebuild automático (15 min)
 
 Slides: uma CVE nova gera a próxima imagem, sem tocar no código; `1.4.2-1` e `1.4.2-2` lado a lado.
 
-**Antes do bloco** (pode ser antes da apresentação), suba o relay em modo de envio. Você precisa de um token fine-grained do GitHub só com Contents: write no seu repositório, e em nenhum outro (preparação, seção 7). Faça tudo no mesmo terminal, com cada `export` numa linha **(muda o ambiente)**:
+**Antes da seção** (pode ser antes da apresentação), suba o relay em modo de envio. Você precisa de um token fine-grained do GitHub só com Contents: write no seu repositório, e em nenhum outro (preparação, seção 7). Faça tudo no mesmo terminal, com cada `export` numa linha **(muda o ambiente)**:
 
 ```bash
 export RELAY_SECRET=$(openssl rand -hex 24)
@@ -537,7 +537,7 @@ Arquivos para abrir:
 
 Telas: Watch Violations, Threat Hub e Builds (build `pyapp-image-rebuild`).
 
-## Bloco 8. Operação e IA (5 min)
+## Seção 8. Operação e IA (5 min)
 
 Slides: a plataforma responde o que roda onde, por consulta ou por IA.
 
@@ -565,7 +565,7 @@ terraform -chdir=platform/terraform output    # ${P}-cleanup-*
 
 Telas: OneModel GraphQL, Integrations e Cleanup Policies.
 
-## Bloco 9. Evolução e perguntas (5 min)
+## Seção 9. Evolução e perguntas (5 min)
 
 Sem comandos. As telas de Advanced Security, Curation, AppTrust e Runtime aparecem bloqueadas no trial.
 

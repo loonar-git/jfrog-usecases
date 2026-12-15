@@ -38,7 +38,7 @@ Com este repositório você reproduz a demonstração no seu próprio ambiente: 
 
 ## O que a demonstração cobre:
 
-| Tema | O que você vê funcionando | Blocos |
+| Tema | O que você vê funcionando | Seções |
 | --- | --- | --- |
 | Build e entrega | Pacotes de PyPI, Docker Hub e Debian só pelo Artifactory, com cache; build info que liga commit, dependências e artefatos; promoção de DEV para QA e PROD sem novo build | 2, 3 e 6 |
 | Segurança | O Xray barra o PR, o build e a promoção quando acha falha grave com correção, pacote malicioso ou licença proibida; SBOM CycloneDX de cada imagem; Release Bundle assinado | 4 e 5 |
@@ -63,7 +63,7 @@ Os dois chamam o [ci/deploy.sh](ci/deploy.sh), que:
 4. Testa o app pelo Service: `/health` responde e `/version` mostra a tag esperada.
 5. Confere se o Deployment roda exatamente `<repositório>@<digest>`.
 
-Se qualquer passo falhar, o job falha. Como conferir o resultado: [docs/demo.md, bloco 6](docs/demo.md#como-saber-se-o-deploy-deu-certo).
+Se qualquer passo falhar, o job falha. Como conferir o resultado: [docs/demo.md, seção 6](docs/demo.md#como-saber-se-o-deploy-deu-certo).
 
 **O que essa escolha não mostra:**
 
@@ -77,7 +77,7 @@ Para ter o app visível ao vivo, troque o kind do job por um cluster persistente
 ## Como preparar o seu ambiente
 
 1. **Prepare a sua máquina** com o [docs/preparar-maquina.md](docs/preparar-maquina.md): Windows com WSL 2, Ubuntu, VS Code e Docker, ou Ubuntu e Debian com Docker Engine. Ele instala as ferramentas da seção abaixo e confere tudo.
-2. **Crie o seu repositório e siga a demonstração** pelo [docs/demo.md](docs/demo.md). Ele começa pela criação do repositório e da sua chave de projeto, leva você ao [docs/preparacao.md](docs/preparacao.md) para montar o ambiente e depois traz os comandos e arquivos de cada bloco da apresentação.
+2. **Crie o seu repositório e siga a demonstração** pelo [docs/demo.md](docs/demo.md). Ele começa pela criação do repositório e da sua chave de projeto, leva você ao [docs/preparacao.md](docs/preparacao.md) para montar o ambiente e depois traz os comandos e arquivos de cada seção da apresentação.
 
 Você vai precisar de:
 
@@ -160,7 +160,7 @@ docs/                       guias da demonstração
 | Documento | Para quê |
 | --- | --- |
 | [docs/preparar-maquina.md](docs/preparar-maquina.md) | Preparar a máquina Windows (WSL 2) ou Linux antes do exercício |
-| [docs/demo.md](docs/demo.md) | Fork do projeto e comandos e arquivos de cada bloco da apresentação |
+| [docs/demo.md](docs/demo.md) | Fork do projeto e comandos e arquivos de cada seção da apresentação |
 | [docs/preparacao.md](docs/preparacao.md) | Montar o ambiente no seu fork e no seu trial, depois do fork |
 | [docs/consultas.md](docs/consultas.md) | Consultas de rastreio (AQL) sobre as imagens |
 | [docs/especificacao.md](docs/especificacao.md) | Especificação técnica completa do projeto |

@@ -454,7 +454,7 @@ Depois do deploy, a plataforma responde quais imagens têm um pacote, quem liber
 
 O roteiro precisa de quatro cenas prontas antes da demo:
 
-| Cena | Bloco | Como fica pronta |
+| Cena | Seção | Como fica pronta |
 | --- | --- | --- |
 | Build ao vivo | 3 | Commit da 1.5.0 em `main`, sem a tag |
 | PR barrado e imagem do PR reprovada | 4 | PR aberto com a biblioteca vulnerável |
@@ -467,11 +467,11 @@ Com o bloqueio ligado, os gates barrariam as versões vulneráveis. Por isso a p
 2. **Base antiga:** escolha o digest de uma tag de patch antiga da mesma linha, como `python:3.13.<patch antigo>-slim`, puxada por `pyapp-docker`.
 3. **gates em modo aviso e rebuild parado:** `terraform apply -var xray_block=false -var prod_watch_active=false` e `gh workflow disable pyapp-image-rebuild`, com confirmação. As políticas continuam gerando violações, mas não barram; a agenda e os merges em `main` não geram imagem nova antes da hora.
 4. **1.4.2-1 em PROD:** gere os dois locks com `--upgrade-package '<biblioteca>==<versão vulnerável>'`, preencha a variável `PYAPP_BASE_DIGEST` do GitHub com o digest antigo e crie a tag `v1.4.2`. O lançamento gera a imagem e promove para QA; promova para PROD.
-5. **1.4.3-1 em QA:** mude só a versão para 1.4.3 no `pyproject.toml`, com os mesmos locks vulneráveis, e crie a tag `v1.4.3`. O lançamento a deixa em QA. Não promova: ela é a promoção barrada do bloco 6.
+5. **1.4.3-1 em QA:** mude só a versão para 1.4.3 no `pyproject.toml`, com os mesmos locks vulneráveis, e crie a tag `v1.4.3`. O lançamento a deixa em QA. Não promova: ela é a promoção barrada da seção 6.
 6. **Volta ao normal:** apague `PYAPP_BASE_DIGEST` e rode `terraform apply -var xray_block=true`. A watch de PROD e o rebuild continuam desligados.
-7. **1.5.0 pronta para o bloco 3:** em `main`, faça uma mudança visível no app, mude a versão para 1.5.0, refaça os locks com `--upgrade` (sem a versão vulnerável) e inclua 1.5.0 em `config/supported-versions.json`. Abra um PR: o job de imagem candidata confirma que ela passa no Xray. Faça o merge sem criar a tag; a tag `v1.5.0` sai ao vivo no bloco 3.
+7. **1.5.0 pronta para a seção 3:** em `main`, faça uma mudança visível no app, mude a versão para 1.5.0, refaça os locks com `--upgrade` (sem a versão vulnerável) e inclua 1.5.0 em `config/supported-versions.json`. Abra um PR: o job de imagem candidata confirma que ela passa no Xray. Faça o merge sem criar a tag; a tag `v1.5.0` sai ao vivo na seção 3.
 8. **PR vulnerável:** num branch a partir de `main`, troque a biblioteca pela versão vulnerável nos dois locks e abra o PR. Com o bloqueio ligado, o Frogbot reprova o PR e o job de imagem candidata falha. Deixe o PR aberto, sem merge; na demo, rode os jobs de novo para mostrar ao vivo.
-9. **Na demo, bloco 7:** reative o rebuild (`gh api -X PUT 'repos/{owner}/{repo}/actions/workflows/rebuild.yml/enable'`; num fork, `gh workflow enable <nome>` não acha workflow no estado `disabled_fork`), ligue a watch `pyapp-prod` e aplique-a ao conteúdo existente (confira no trial a opção "Apply on existing content" ou a API equivalente). A violação dispara o webhook, o relay e o rebuild, que gera `1.4.2-2`; a 1.5.0, em dia, não ganha imagem nova. Reserva: disparo manual do `pyapp-image-rebuild`.
+9. **Na demo, seção 7:** reative o rebuild (`gh api -X PUT 'repos/{owner}/{repo}/actions/workflows/rebuild.yml/enable'`; num fork, `gh workflow enable <nome>` não acha workflow no estado `disabled_fork`), ligue a watch `pyapp-prod` e aplique-a ao conteúdo existente (confira no trial a opção "Apply on existing content" ou a API equivalente). A violação dispara o webhook, o relay e o rebuild, que gera `1.4.2-2`; a 1.5.0, em dia, não ganha imagem nova. Reserva: disparo manual do `pyapp-image-rebuild`.
 
 Registre em `docs/preparacao.md` cada passo, os valores escolhidos e a data.
 
@@ -479,7 +479,7 @@ Registre em `docs/preparacao.md` cada passo, os valores escolhidos e a data.
 
 A apresentação cabe em 100 minutos e segue a vida do app, do commit ao rebuild. Os pipelines rodam ao vivo; os passos lentos têm uma execução gravada de reserva. O `docs/roteiro-demo.md` é material para cliente: é rascunho e precisa de revisão humana antes do uso.
 
-| Bloco | Tempo | O que mostrar | Telas do JFrog |
+| Seção | Tempo | O que mostrar | Telas do JFrog |
 | --- | --- | --- | --- |
 | 1. Caso de uso | 5 min | App Python, três artefatos e a imagem que envelhece sem mudar o código | Get Started |
 | 2. Fundação | 10 min | Projeto, repositórios por maturidade, remotes, OIDC, papéis e tags imutáveis | Projects, Repositories, Manage Integrations, Global Roles, Packages Settings |
@@ -503,13 +503,13 @@ A preparação tem um teste que decide o roteiro: criar evidência no trial (§6
 - [ ] Hospedar o relay e testar o webhook com payload real.
 - [ ] Preparar o destino do deploy, publicar o chart em `pyapp-helm-local` e testar a volta de versão com o `pyapp-deploy` em QA.
 - [ ] Deixar prontas as quatro cenas da §10: 1.4.2-1 em PROD, 1.4.3-1 em QA, commit da 1.5.0 em `main` sem tag e PR vulnerável aberto.
-- [ ] Configurar o MCP Server da JFrog no Claude Code e testar a pergunta do bloco 8.
+- [ ] Configurar o MCP Server da JFrog no Claude Code e testar a pergunta da seção 8.
 - [ ] Aquecer os caches dos remotes na véspera e gravar uma execução completa de reserva.
 
 | Risco | Efeito | Saída |
 | --- | --- | --- |
 | Trial vence antes da demo | Perda do ambiente | Pedir extensão e recriar com o Terraform |
-| Criação de evidência recusada no Enterprise X | Bloco 5 sem evidência assinada | Plano B e apresentação da evidência como recurso do Enterprise+ |
+| Criação de evidência recusada no Enterprise X | Seção 5 sem evidência assinada | Plano B e apresentação da evidência como recurso do Enterprise+ |
 | Cliente espera promoção por estágio formal | Sem Release Lifecycle, o estágio é o repositório de cada ambiente | Apresentar o AppTrust como sucessor, bloqueado no trial |
 | E-mail sem verificação limita recursos | Falhas sem explicação | Verificar antes da fase 2 |
 | Plano do GitHub sem revisores em repositório privado | Aprovação de PROD sem trava | Repositório público de demo ou outro plano |

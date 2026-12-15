@@ -2,7 +2,7 @@
 
 Consultas sobre as propriedades da regra de versões (`app.version`, `image.rev`, `base.digest`, `lock.sha256`, `vcs.commit` e `rebuild.reason`), gravadas no `manifest.json` de cada imagem por `ci/publish-image.sh`.
 
-Situação: as seis consultas AQL abaixo foram testadas num trial Enterprise X em 15/12/2026 e devolveram as imagens esperadas. A de rebuild só devolve algo depois do primeiro rebuild (bloco 7). As consultas OneModel GraphQL ainda não foram testadas.
+Situação: as seis consultas AQL abaixo foram testadas num trial Enterprise X em 15/12/2026 e devolveram as imagens esperadas. A de rebuild só devolve algo depois do primeiro rebuild (seção 7 do `docs/demo.md`). As consultas OneModel GraphQL ainda não foram testadas.
 
 ## Como rodar
 

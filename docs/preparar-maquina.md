@@ -28,7 +28,7 @@ Todo o exercício roda num terminal **Linux (Ubuntu)**:
 | `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com`, `download.docker.com` | Docker |
 | `pypi.org`, `files.pythonhosted.org`, `astral.sh`, `github.com/astral-sh` | Python e uv |
 | `apt.releases.hashicorp.com`, `get.helm.sh` | Terraform e Helm |
-| `*.trycloudflare.com` | Túnel do relay do webhook, no bloco 7 |
+| `*.trycloudflare.com` | Túnel do relay do webhook, na seção 7 do `docs/demo.md` |
 
 ## Caminho A: Windows
 

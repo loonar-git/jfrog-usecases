@@ -1,6 +1,6 @@
 # Roteiro da demonstração: pyapp na Plataforma JFrog
 
-> **RASCUNHO para revisão.** Material para cliente: revise conteúdo, nomes de produto e planos antes de usar. Os planos citados no bloco 9 seguem o mapa de ofertas de dezembro de 2026 e precisam de confirmação da JFrog.
+> **RASCUNHO para revisão.** Material para cliente: revise conteúdo, nomes de produto e planos antes de usar. Os planos citados na seção 9 seguem o mapa de ofertas de dezembro de 2026 e precisam de confirmação da JFrog.
 
 Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do commit à nova versão da imagem gerada por uma correção de segurança. Os pipelines rodam ao vivo; os passos lentos têm uma execução gravada de reserva.
 
@@ -12,7 +12,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - Abas abertas: Projects, Builds, Packages, Scans List, Watches & Policies, Release Lifecycle, GitHub Actions.
 - Execução gravada de reserva à mão.
 
-## Bloco 1. Caso de uso (5 min)
+## Seção 1. Caso de uso (5 min)
 
 **Mensagem:** uma imagem envelhece mesmo sem mudança no código.
 
@@ -20,7 +20,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - A versão do app só muda com código novo. A imagem ganha `1.4.2-2`, `1.4.2-3` quando o sistema operacional ou uma biblioteca recebe correção.
 - Tela: Get Started.
 
-## Bloco 2. Fundação (10 min)
+## Seção 2. Fundação (10 min)
 
 **Mensagem:** tudo entra e sai por um lugar controlado, e a configuração é código.
 
@@ -31,7 +31,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - Mostrar `platform/terraform`: o mesmo ambiente pode ser recriado em minutos.
 - Telas: Projects, Repositories, Manage Integrations, Global Roles, Packages Settings.
 
-## Bloco 3. Build ao vivo (15 min)
+## Seção 3. Build ao vivo (15 min)
 
 **Mensagem:** cada artefato tem origem rastreável.
 
@@ -41,7 +41,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - O lançamento promove a `1.5.0-1` para QA e implanta pelo digest.
 - Telas: Builds, Packages, Artifacts.
 
-## Bloco 4. Segurança (20 min)
+## Seção 4. Segurança (20 min)
 
 **Mensagem:** o mesmo critério de segurança vale do pull request à produção.
 
@@ -52,7 +52,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - SAST, segredos e lint do Dockerfile com ferramentas abertas (Bandit, gitleaks, Hadolint), com relatórios guardados junto do build.
 - Telas: Scans List, Watches & Policies, Reports.
 
-## Bloco 5. Cadeia de fornecimento e atestação (10 min)
+## Seção 5. Cadeia de fornecimento e atestação (10 min)
 
 **Mensagem:** cada versão que chega à produção tem registro imutável e assinado.
 
@@ -60,7 +60,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - Evidências assinadas, se o teste do trial confirmar o recurso. Caso contrário, relatórios como artefatos do build e evidência apresentada como recurso do Enterprise+.
 - Telas: Release Lifecycle, aba Evidence.
 
-## Bloco 6. Promoção e deploy (15 min)
+## Seção 6. Promoção e deploy (15 min)
 
 **Mensagem:** a produção recebe exatamente o que foi aprovado.
 
@@ -70,7 +70,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - Volta de versão: o workflow `pyapp-deploy` implanta a tag anterior, que continua em PROD, pelo digest. Nada é reconstruído nem promovido de novo.
 - Telas: Builds (histórico de promoção), GitHub Actions.
 
-## Bloco 7. Rebuild automático (15 min)
+## Seção 7. Rebuild automático (15 min)
 
 **Mensagem:** a correção de segurança vira nova versão da imagem sem mudar o código.
 
@@ -80,7 +80,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - A nova versão passa pelos mesmos gates e é promovida para QA.
 - Telas: Watch Violations, Threat Hub, Builds.
 
-## Bloco 8. Operação e IA (5 min)
+## Seção 8. Operação e IA (5 min)
 
 **Mensagem:** a plataforma responde perguntas sobre o que está em produção.
 
@@ -89,7 +89,7 @@ Duração: 100 minutos. A demonstração acompanha a vida de um app Python, do c
 - Retenção: Cleanup Policies só em DEV e no cache do build; QA e PROD guardam as versões de volta.
 - Telas: OneModel GraphQL, Integrations, Cleanup Policies.
 
-## Bloco 9. Evolução e perguntas (5 min)
+## Seção 9. Evolução e perguntas (5 min)
 
 **Mensagem:** o mesmo fluxo ganha mais controle com recursos que não fazem parte do trial.
 
