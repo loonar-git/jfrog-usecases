@@ -1,3 +1,5 @@
+![Loonar · Plataforma JFrog na prática: do commit à produção, com segurança](docs/banner-loonar-jfrog-usecases.png)
+
 # pyapp na Plataforma JFrog
 
 Projeto-base da demonstração **Plataforma JFrog na prática: do commit à produção, com segurança**. Um app Python, o `pyapp`, gera três artefatos ligados entre si: o wheel, o `requirements.lock` com hashes e a imagem Docker. Os três passam pelos controles do Artifactory e do Xray e chegam a um cluster Kubernetes pelo digest aprovado.

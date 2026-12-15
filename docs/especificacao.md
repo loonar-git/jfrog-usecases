@@ -1,3 +1,5 @@
+![Loonar · Plataforma JFrog na prática: do commit à produção, com segurança](banner-loonar-jfrog-usecases.png)
+
 # Especificação: pyapp na Plataforma JFrog
 
 Esta especificação detalha o projeto que o `CLAUDE.md` manda construir por fases. Ela vem da proposta de demonstração de 11/12/2026, ajustada para implementação. Os fatos do trial foram conferidos em 11/12/2026, só por leitura de telas e APIs de consulta.

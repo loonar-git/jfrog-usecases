@@ -1,3 +1,5 @@
+![Loonar · Plataforma JFrog na prática: do commit à produção, com segurança](banner-loonar-jfrog-usecases.png)
+
 # Preparar a sua máquina
 
 Faça este guia **antes do exercício**, de preferência um dia antes. Ele leva de 30 a 60 minutos e termina com uma conferência que mostra se está tudo pronto. Depois, siga o [docs/demo.md](demo.md), seção "Antes de começar".

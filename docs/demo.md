@@ -1,3 +1,5 @@
+![Loonar · Plataforma JFrog na prática: do commit à produção, com segurança](banner-loonar-jfrog-usecases.png)
+
 # Demonstração: comandos e arquivos por seção
 
 Este guia acompanha os slides do **Guia de demonstração da Plataforma JFrog**, seção a seção. Use-o para reproduzir a demonstração no seu ambiente: cada seção diz quais arquivos abrir, quais telas mostrar e quais comandos rodar, com o resultado esperado.

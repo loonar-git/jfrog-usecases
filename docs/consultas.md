@@ -1,3 +1,5 @@
+![Loonar · Plataforma JFrog na prática: do commit à produção, com segurança](banner-loonar-jfrog-usecases.png)
+
 # Consultas de rastreio
 
 Consultas sobre as propriedades da regra de versões (`app.version`, `image.rev`, `base.digest`, `lock.sha256`, `vcs.commit` e `rebuild.reason`), gravadas no `manifest.json` de cada imagem por `ci/publish-image.sh`.

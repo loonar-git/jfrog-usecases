@@ -1,3 +1,5 @@
+![Loonar · Plataforma JFrog na prática: do commit à produção, com segurança](banner-loonar-jfrog-usecases.png)
+
 # Roteiro da demonstração: pyapp na Plataforma JFrog
 
 > **RASCUNHO para revisão.** Material para cliente: revise conteúdo, nomes de produto e planos antes de usar. Os planos citados na seção 9 seguem o mapa de ofertas de dezembro de 2026 e precisam de confirmação da JFrog.

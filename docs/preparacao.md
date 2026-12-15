@@ -1,3 +1,5 @@
+![Loonar · Plataforma JFrog na prática: do commit à produção, com segurança](banner-loonar-jfrog-usecases.png)
+
 # Preparação do ambiente e da demo
 
 Este guia prepara o seu ambiente para reproduzir a demonstração da Plataforma JFrog. Ele vem depois da criação do seu repositório e da escolha da sua chave de projeto, descritas no [docs/demo.md](demo.md), seção "Antes de começar". Quando o checklist da seção 9 estiver completo, volte ao `docs/demo.md` e siga as seções da apresentação.
