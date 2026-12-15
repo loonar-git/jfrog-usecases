@@ -94,9 +94,10 @@ Os mapeamentos em `platform/terraform/oidc.tf` casam `repository` e `job_workflo
 gh variable set JF_URL --body "https://<servidor>.jfrog.io"
 gh variable set JF_HOST --body "<servidor>.jfrog.io"
 gh variable set JF_OIDC_PROVIDER --body "github-pyapp"
-gh variable set PYAPP_BASE_DIGEST --body ""     # vazio, exceto na preparação dos dados da demo
 gh variable set PYAPP_CHART_VERSION --body "<versão do Chart.yaml publicada>"
 ```
+
+`PYAPP_BASE_DIGEST` não é criada aqui: o GitHub recusa variável vazia, e variável ausente vale como vazia. Sem ela, o build usa o digest atual da base. Ela só existe durante a preparação dos dados da demo (seção 8).
 
 `PYAPP_CHART_VERSION` diz qual versão do chart o `promote.yml` e o `deploy.yml` implantam. A versão do chart é a do `deploy/helm/pyapp/Chart.yaml` e não segue a do app. Para publicar, com confirmação, porque grava no trial:
 
@@ -201,7 +202,7 @@ Com o bloqueio ligado, os portões barrariam as versões vulneráveis. Por isso 
 6. **Volta ao normal** (com confirmação). A watch de PROD e o rebuild continuam desligados:
 
    ```bash
-   gh variable set PYAPP_BASE_DIGEST --body ""
+   gh variable delete PYAPP_BASE_DIGEST       # ausente = digest atual da base
    terraform -chdir=platform/terraform apply -var xray_block=true -var prod_watch_active=false
    ```
 
