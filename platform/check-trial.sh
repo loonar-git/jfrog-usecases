@@ -5,6 +5,8 @@
 # Needs: jf configured (jf login) with an admin or project-admin token, Terraform of phase 2
 # applied and the pyapp-rb signing key created in Keys Management.
 # Result: reports/check-trial-<timestamp>.md (git-ignored); copy it to docs/progresso.md.
+# Usage: platform/check-trial.sh          versions, known limitations, then the tests (asks first)
+#        platform/check-trial.sh --info   versions and known limitations only (read-only)
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # shellcheck source=ci/lib.sh
@@ -16,11 +18,61 @@ mkdir -p reports
 OUT="reports/check-trial-$N.md"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
+INFO_ONLY=false
+case "${1:-}" in
+  --info) INFO_ONLY=true ;;
+  "") ;;
+  *) die "unknown option: $1 (use --info for the read-only report)" ;;
+esac
+
+# --- 0. Platform found and known limitations (read-only) -----------------------------------
+# Versions come from the platform; the subscription name is not exposed by the API of a SaaS
+# instance (/api/system/licenses answers "Artifactory Online does not require license").
+rt_version=$(jf rt curl -s /api/system/version 2>/dev/null | jq -r '.version // "unknown"' 2>/dev/null || echo unknown)
+xr_version=$(jf xr curl -s /api/v1/system/version 2>/dev/null | jq -r '.xray_version // "unknown"' 2>/dev/null || echo unknown)
+evd_version=$(jf api /evidence/api/v1/system/version 2>/dev/null || echo unknown)
+cli_version=$(jf --version 2>/dev/null | awk '{print $NF}')
+# Evidence already attached to the Release Bundles of the project (Xray creates a CycloneDX VEX
+# for each scanned Release Bundle v2, even when jf evd create is refused)
+q=$(jq -nc --arg r "$P-release-bundles-v2" '{query: "{ evidence { searchEvidence(where: {hasSubjectWith: {repositoryKey: \"\($r)\"}}, first: 100) { totalCount edges { node { predicateSlug createdBy } } } } }"}')
+evd_rb=$(jf api /onemodel/api/v1/graphql -X POST -H 'Content-Type: application/json' -d "$q" 2>/dev/null \
+  | jq -r '.data.evidence.searchEvidence | "\(.totalCount) (\([.edges[].node | "\(.predicateSlug) by \(.createdBy | split("@")[0])"] | unique | join(", ")))"' 2>/dev/null || echo unknown)
+
+{
+  printf '# check-trial %s\n\n## Platform found\n\n| Item | Value |\n| --- | --- |\n' "$N"
+  printf '| JFrog project | %s |\n' "$P"
+  printf '| Artifactory | %s |\n| Xray | %s |\n| Evidence service | %s |\n| JFrog CLI | %s |\n' \
+    "$rt_version" "$xr_version" "$evd_version" "$cli_version"
+  printf '| Subscription | Not exposed by the API: check Administration -> Subscription (expected: Enterprise X Trial) |\n'
+  printf '| Evidence on %s-release-bundles-v2 | %s |\n' "$P" "$evd_rb"
+  cat <<'MD'
+
+## Known limitations of the Enterprise X trial (tested 11 to 15/12/2026)
+
+| Feature | Behaviour in the trial | What the project does |
+| --- | --- | --- |
+| Evidence (`jf evd create`) | Refused: "evidence deployment requires an Enterprise+ license". The Evidence tab shows on packages and builds, but stays empty. Only Xray adds evidence by itself: a CycloneDX VEX on each scanned Release Bundle v2, the only evidence in the Content Graph | Plan B: reports as build info artifacts with properties; the signature comes from the Release Bundle |
+| Release Bundle v2 promotion | Ended on 31/07/2026 (AppTrust replaces it, Enterprise+ only) | Promotion by copy plus build status (`ci/promote.sh`); the bundle is only the signed record |
+| `jf rt build-promote --source-repo` | Refused: "Unable to find artifacts of build ..." | `jf rt copy --build` per repository, then the build status |
+| Advanced Security (contextual analysis, SAST, secrets, IaC) | Blocked | Bandit, gitleaks and Hadolint in CI |
+| Curation and Catalog | Blocked | Xray policies and watches; the Frogbot result upload answers 403 (needs Catalog Admin), so it only warns |
+| AppTrust, Runtime, Distribution, Edge, Workers, Connect, JFrog ML, multi-site, Smart Archiving | Blocked or absent | Out of scope; shown as evolution |
+| `TRIGGER_SECURITY` in a custom project role | Refused (admin action) | Not used by the CI roles |
+| Cleanup Policies | Created inactive by the API | Second `terraform apply -var cleanup_enabled=true` |
+| Build scan and build status with project roles only | 403 | Second OIDC exchange with the `<project>-ci-build-scan` group (`build_ops_token`) |
+| Trial validity | Ends on the date shown in the Launcher; email verification needed for full access | Check before the demo |
+MD
+} > "$OUT"
+tail -n +3 "$OUT"
+
+if $INFO_ONLY; then echo; echo "Results: $OUT"; exit 0; fi
+
+echo
 echo "This script writes to the JFrog trial (build $B/$N, path check/ in DEV and QA)."
 read -r -p "Continue? [y/N] " ok
 [ "$ok" = "y" ] || { echo "Aborted."; exit 1; }
 
-printf '# check-trial %s\n\n| Step | Result | Detail |\n| --- | --- | --- |\n' "$N" > "$OUT"
+printf '\n## Tests\n\n| Step | Result | Detail |\n| --- | --- | --- |\n' >> "$OUT"
 record() { printf '| %s | %s | %s |\n' "$1" "$2" "${3//|/\/}" >> "$OUT"; echo "[$2] $1: $3"; }
 # Useful error line: the API "message" when the output ends in a JSON error, else the last line
 why() {
@@ -46,7 +98,7 @@ step1() {
     --public-keys "$tmp/evd.pub" --project="$P"
 }
 if out=$(step1 2>&1); then record "1. jf evd create + verify" PASS "evidence created and verified"
-else record "1. jf evd create + verify" FAIL "$(why "$out") -> adopt plan B"; fi
+else record "1. jf evd create + verify" FAIL "$(why "$out") -> adopt plan B (evidence is Enterprise+; only the Xray VEX on Release Bundles appears)"; fi
 
 # --- 2. Promotion as ci/promote.sh does it: copy by build, then status -------------------
 # (build-promote --source-repo is refused by the trial: "Unable to find artifacts of build ...")

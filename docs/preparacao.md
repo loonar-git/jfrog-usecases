@@ -196,12 +196,15 @@ Num fork, o GitHub marca os workflows como `disabled_fork`, e `gh workflow enabl
 ## 6. Teste do trial: `platform/check-trial.sh`
 
 ```bash
-platform/check-trial.sh     # pergunta antes de gravar e antes de apagar os dados de teste
+platform/check-trial.sh --info   # só lê: versões encontradas e limitações conhecidas do trial
+platform/check-trial.sh          # o mesmo relatório e depois os testes; pergunta antes de gravar e antes de apagar
 ```
+
+O relatório começa pela plataforma encontrada: versões do Artifactory, do Xray, do serviço de evidências e da JFrog CLI, e as evidências que já existem nos Release Bundles do seu projeto. Depois vem a tabela de limitações conhecidas do Enterprise X, com o que o projeto faz em cada caso. A API de uma instância SaaS não informa o nome da assinatura: confira em Administration → Subscription.
 
 Anote o resultado de `reports/check-trial-*.md` na seção 10. Como ler:
 
-- Passo 1 (evidência assinada) falhou: o seu trial não cria evidência. Na seção 5 do `docs/demo.md`, mostre o build info e o Release Bundle, e trate a evidência como recurso do Enterprise+.
+- Passo 1 (evidência assinada) falhou: o seu trial não cria evidência ("evidence deployment requires an Enterprise+ license"). A única evidência no Content Graph é a CycloneDX VEX que o próprio Xray anexa a cada Release Bundle varrido; pacotes, imagens e builds ficam sem evidência. Na seção 5 do `docs/demo.md`, mostre o build info e o Release Bundle, e trate a evidência como recurso do Enterprise+.
 - Passo 1 passou: o trial cria evidência, mas o projeto ainda não a gera nos pipelines. A seção 5 do `docs/demo.md` segue com build info e Release Bundle.
 - Passo 2 (promoção por cópia e status) falhou: o `pyapp-promote` não vai funcionar no seu trial. Registre o erro e avise os mantenedores do repositório original.
 - O teste não cobre a cópia da imagem (`jf rt docker-promote`), porque ainda não há imagem: ela é conferida na primeira promoção para QA, no lançamento da `v1.4.2` (seção 8).

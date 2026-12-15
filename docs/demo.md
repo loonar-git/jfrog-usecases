@@ -354,7 +354,7 @@ jf rt search "${P}-docker-prod-local/pyapp/1.4.2-1/manifest.json" | jq -r '.[0].
 jf rt curl -s "/api/build/pyapp/$N?project=$P" | jq -r '.buildInfo.vcs[0] | "\(.url) \(.revision)"'
 ```
 
-Telas: Builds, Release Lifecycle e aba Evidence dos pacotes. O trial Enterprise X não cria evidência assinada (`jf evd create` pede Enterprise+; preparação, seção 6): mostre o build info e o Release Bundle, e apresente a evidência como recurso do Enterprise+.
+Telas: Builds, Release Lifecycle e aba Evidence dos pacotes. O trial Enterprise X não cria evidência assinada (`jf evd create` pede Enterprise+; preparação, seção 6): mostre o build info e o Release Bundle, e apresente a evidência como recurso do Enterprise+. No Content Graph do Release Bundle aparece uma evidência, a CycloneDX VEX criada pelo próprio Xray ao varrer o bundle: use-a para mostrar como a evidência fica ligada à versão. Imagem, wheel e build não têm evidência no trial.
 
 ## Seção 6. Promoção e deploy (15 min)
 
