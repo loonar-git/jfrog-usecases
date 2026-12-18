@@ -6,7 +6,7 @@ Este guia acompanha os slides do **Guia de demonstração da Plataforma JFrog**,
 
 A ordem é sempre a mesma:
 
-1. Prepare a sua máquina com o [docs/preparar-maquina.md](preparar-maquina.md): Windows com WSL 2 ou Linux, Docker, VS Code e as ferramentas do projeto.
+1. Prepare a sua máquina com o [docs/preparar-maquina.md](preparar-maquina.md): Windows com WSL 2 ou Linux, Docker, VS Code e as ferramentas do projeto. Ou abra um GitHub Codespace, que já traz tudo (mesmo guia, seção "Alternativa sem instalar nada: GitHub Codespaces").
 2. Crie o seu repositório e escolha a sua chave de projeto (seção "Antes de começar").
 3. Isole a sua sessão e prepare o ambiente com o [docs/preparacao.md](preparacao.md).
 4. Antes de cada apresentação, rode a "Conferência antes de apresentar".
@@ -55,7 +55,7 @@ O GitHub aceita **um só fork** de um repositório por conta ou organização. O
 
 ### Passo a passo
 
-1. **Escolha a chave e confira que está livre** (só lê). A máquina precisa estar pronta, com `gh` e `jf` autenticados ([docs/preparar-maquina.md](preparar-maquina.md), seção C):
+1. **Escolha a chave e confira que está livre** (só lê). A máquina precisa estar pronta, com `gh` e `jf` autenticados ([docs/preparar-maquina.md](preparar-maquina.md), seção C, ou a seção do Codespace):
 
    ```bash
    P=ana                                                         # a sua chave
@@ -82,6 +82,8 @@ O GitHub aceita **um só fork** de um repositório por conta ou organização. O
    ```
 
    Se a organização impedir a mudança do Actions por repositório, peça ao administrador para desligar o Actions do seu repositório durante o envio.
+
+   **Num GitHub Codespace** ([docs/preparar-maquina.md](preparar-maquina.md), "Alternativa sem instalar nada: GitHub Codespaces"), o repositório já vem clonado e o `pre-commit install` já foi feito: pule o `git clone`, o `cd` e o `pre-commit install`. Rode `git remote -v`. Se `origin` for `loonar-git/jfrog-usecases`, siga o bloco a partir do `git remote rename`. Se `origin` já for o seu repositório, pule o `rename`, o `gh repo create` e o `git push`, ajuste `REPO` para o nome dele e siga o passo 3. Em qualquer caso, entre no GitHub com `unset GITHUB_TOKEN` antes do `gh auth login`, como o guia explica: o token do Codespace não cria repositórios nem envia workflows.
 
 3. **Aponte o `gh` para o seu repositório e desligue os dois workflows agendados**, que falhariam antes da preparação **(muda o ambiente)**:
 
@@ -119,6 +121,8 @@ pre-commit install
 ```
 
 O GitHub deixa os workflows de um fork desligados. Na aba Actions do fork, clique em "I understand my workflows, go ahead and enable them" e siga os passos 3 a 5 acima.
+
+Num Codespace criado no seu fork, o repositório já vem clonado, com o `origin` apontando para o fork e o `pre-commit install` feito: pule o `gh repo fork`, o `cd` e o `pre-commit install`, defina `P` e `REPO` e acrescente o original com `git remote add upstream https://github.com/loonar-git/jfrog-usecases.git`.
 
 ## Sessão de terminal da demonstração
 

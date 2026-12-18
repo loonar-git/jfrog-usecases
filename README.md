@@ -78,14 +78,14 @@ Para ter o app visível ao vivo, troque o kind do job por um cluster persistente
 
 ## Como preparar o seu ambiente
 
-1. **Prepare a sua máquina** com o [docs/preparar-maquina.md](docs/preparar-maquina.md): Windows com WSL 2, Ubuntu, VS Code e Docker, ou Ubuntu e Debian com Docker Engine. Ele instala as ferramentas da seção abaixo e confere tudo.
+1. **Prepare a sua máquina** com o [docs/preparar-maquina.md](docs/preparar-maquina.md): Windows com WSL 2, Ubuntu, VS Code e Docker, ou Ubuntu e Debian com Docker Engine. Ele instala as ferramentas da seção abaixo e confere tudo. Sem querer instalar nada, abra um [GitHub Codespace](#rodar-no-github-codespaces): ele já traz as ferramentas.
 2. **Crie o seu repositório e siga a demonstração** pelo [docs/demo.md](docs/demo.md). Ele começa pela criação do repositório e da sua chave de projeto, leva você ao [docs/preparacao.md](docs/preparacao.md) para montar o ambiente e depois traz os comandos e arquivos de cada seção da apresentação.
 
 Você vai precisar de:
 
 - Uma conta no GitHub, com GitHub Actions. Numa organização compartilhada, você precisa ser membro com permissão para criar repositórios.
 - Acesso de administrador a uma instância **Enterprise X** da JFrog, só sua ou compartilhada.
-- Uma máquina Linux (Ubuntu ou Debian, nativo ou WSL) com Docker.
+- Uma máquina Linux (Ubuntu ou Debian, nativo ou WSL) com Docker, ou um GitHub Codespace.
 
 ### Vários participantes na mesma instância
 
@@ -124,6 +124,14 @@ scripts/install-prerequisites.sh             # instala o que falta e roda pre-co
 | JFrog CLI | `install-cli.jfrog.io`, que confere o checksum do binário |
 | Helm 4 | script `get-helm-4` do projeto Helm, que confere o checksum |
 
+## Rodar no GitHub Codespaces
+
+Se preferir não instalar nada, abra o repositório num **GitHub Codespace**. O [.devcontainer/](.devcontainer/devcontainer.json) monta um Ubuntu 24.04 com as ferramentas da tabela acima, Docker (Docker-in-Docker, com o builder `pyapp` do buildx), Node.js, Claude Code, GitHub Copilot, kind, kubectl, gitleaks e Hadolint. Na criação, ele também prepara o `.venv` com os locks e os hashes, instala o app, ativa o hook do pre-commit e baixa os providers do Terraform. No Codespace você não roda o `install-prerequisites.sh`: o `.devcontainer/` já o executa.
+
+Abra o Codespace no **seu** repositório ou fork, nunca em `loonar-git/jfrog-usecases`: a demonstração altera `main`, tags, variáveis e ambientes. Escolha a máquina de 4 núcleos e 16 GB.
+
+Tudo o que envolve credencial fica com você, de propósito: entrar no GitHub (`gh`) e na JFrog (`jf`), fazer `docker login` e preencher o `.env`. Nenhum token entra no `devcontainer.json`. Os comandos, os limites do Codespace e o cuidado com o estado do Terraform estão no [docs/preparar-maquina.md](docs/preparar-maquina.md), seção "Alternativa sem instalar nada: GitHub Codespaces".
+
 ## Rodar o app na sua máquina
 
 Para conhecer o app antes da demonstração, sem JFrog:
@@ -148,6 +156,7 @@ tests/                      testes do app
 Dockerfile                  imagem em dois estágios, base fixada por digest
 ci/                         scripts do pipeline: build, publicação, promoção, deploy e rebuild
 .github/workflows/          pr, release, promote, deploy, rebuild e frogbot-scan
+.devcontainer/              ambiente do GitHub Codespaces: devcontainer.json, lock das features e scripts de ciclo de vida
 deploy/helm/pyapp/          chart do app, só por digest
 platform/terraform/         projeto, repositórios, Xray, OIDC, papéis e Cleanup Policies
 platform/check-trial.sh     testa evidência, promoção e Release Bundle no seu trial
@@ -161,7 +170,7 @@ docs/                       guias da demonstração
 
 | Documento | Para quê |
 | --- | --- |
-| [docs/preparar-maquina.md](docs/preparar-maquina.md) | Preparar a máquina Windows (WSL 2) ou Linux antes do exercício |
+| [docs/preparar-maquina.md](docs/preparar-maquina.md) | Preparar a máquina Windows (WSL 2) ou Linux antes do exercício, ou usar um GitHub Codespace |
 | [docs/demo.md](docs/demo.md) | Fork do projeto e comandos e arquivos de cada seção da apresentação |
 | [docs/preparacao.md](docs/preparacao.md) | Montar o ambiente no seu fork e no seu trial, depois do fork |
 | [docs/consultas.md](docs/consultas.md) | Consultas de rastreio (AQL) sobre as imagens |

@@ -81,6 +81,7 @@ Repositórios, no padrão `<projeto>-<tecnologia>-<maturidade>-<locator>`, com a
 ├── tests/
 ├── ci/                         # lib, build-image, publish-image, finalize-build, promote, deploy, rebuild e check-lock
 ├── .github/workflows/          # pr, release, promote, deploy, rebuild e frogbot-scan
+├── .devcontainer/              # Codespaces: devcontainer.json, lock e scripts de ciclo de vida
 ├── deploy/helm/pyapp/          # chart publicado em pyapp-helm-local
 ├── platform/terraform/         # projeto, repositórios, Xray, OIDC e permissões
 ├── platform/check-trial.sh     # testa evidência, promoção e Release Bundle no trial
