@@ -271,6 +271,8 @@ O Claude Code lê o `CLAUDE.md` e o `.claude/settings.json` do repositório, ent
 2. Não crie o Codespace em `loonar-git/jfrog-usecases`: a demonstração altera `main`, tags, variáveis e ambientes. Se já criou, o relatório da criação avisa, e o passo 2 do [docs/demo.md](demo.md) mostra como apontar o `origin` para o seu repositório.
 3. Espere a criação terminar. O terminal mostra o relatório de verificação (`install-prerequisites.sh --check`), os avisos e os próximos passos.
 
+A extensão Auto-Open Workspace abre automaticamente o [jfrog-usecases.code-workspace](../jfrog-usecases.code-workspace) no VS Code. Se o Codespace já existia antes dessa configuração, execute **Codespaces: Rebuild Container** na paleta de comandos para aplicá-la.
+
 O terminal abre na pasta do repositório, com o `.venv/bin` no início do `PATH`: `python`, `pytest`, `ruff`, `pyapp` e `pip-compile` funcionam sem ativar nada, mesmo que o prompt não mostre `(.venv)`.
 
 ### Preencha o `.env`
