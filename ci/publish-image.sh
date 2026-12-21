@@ -6,16 +6,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
 source ci/lib.sh
-[ $# -eq 1 ] || die "usage: $0 <image:tag>"
+[ $# -eq 1 ] || die "Uso: $0 <imagem:tag>"
 require_env APP_VERSION IMAGE_REV
-[ -s .base_digest ] || die ".base_digest missing: run ci/build-image.sh first"
+[ -s .base_digest ] || die "arquivo .base_digest ausente ou vazio. Execute ci/build-image.sh primeiro."
 IMG="$1"; TAG="${IMG##*:}"
-[ "$TAG" = "${APP_VERSION}-${IMAGE_REV}" ] || die "tag $TAG differs from ${APP_VERSION}-${IMAGE_REV}"
+[ "$TAG" = "${APP_VERSION}-${IMAGE_REV}" ] || die "a tag $TAG difere de ${APP_VERSION}-${IMAGE_REV}"
 REPO_PATH="${IMG#*/}"; REPO="${REPO_PATH%%/*}"
 GEN="${P}-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
 
 jf_require_flags "docker scan" --project --format --sbom --vuln --fail
-jf docker scan --help 2>&1 | grep -qi cyclonedx || die "jf docker scan has no cyclonedx format"
+jf docker scan --help 2>&1 | grep -qi cyclonedx || die "jf docker scan não oferece o formato cyclonedx"
 
 # Gate: stops here if a policy blocks (Fail Build)
 jf docker scan "$IMG" --project="$P"
@@ -27,12 +27,12 @@ jf docker scan "$IMG" --project="$P"
 # vulnerabilities instead, and --fail=false because the gate above already decided.
 rm -f sbom.cdx.json
 jf docker scan "$IMG" --project="$P" --vuln --format=cyclonedx --sbom --fail=false > sbom.cdx.json
-jq -e '.bomFormat == "CycloneDX"' sbom.cdx.json > /dev/null || die "sbom.cdx.json is not a CycloneDX document"
+jq -e '.bomFormat == "CycloneDX"' sbom.cdx.json > /dev/null || die "sbom.cdx.json não é um documento CycloneDX"
 
 jf docker push "$IMG"
 
 M="${REPO}/pyapp/${TAG}/manifest.json"
-jf rt search "$M" | jq -e 'length == 1' > /dev/null || die "manifest not found: $M"
+jf rt search "$M" | jq -e 'length == 1' > /dev/null || die "manifesto não encontrado: $M"
 props="app.version=${APP_VERSION};image.rev=${IMAGE_REV};base.digest=$(cat .base_digest)"
 props+=";lock.sha256=$(sha256sum requirements.lock | cut -d' ' -f1)"
 props+=";vcs.commit=${VCS_REF:-$(git rev-parse HEAD)};rebuild.reason=${REBUILD_REASON:-lancamento}"

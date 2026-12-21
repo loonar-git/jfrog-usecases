@@ -3,19 +3,19 @@
 # Never print credentials. Functions that build URLs with tokens return them on stdout
 # only to be captured into variables or secret files.
 
-die() { echo "error: $*" >&2; exit 1; }
+die() { echo "erro: $*" >&2; exit 1; }
 
 # JFrog project of this fork. Every repository key starts with it (<project>-docker-dev-local).
 # Set by JFROG_CLI_BUILD_PROJECT: the GitHub variable PYAPP_PROJECT in CI, the .env locally.
 # One project per participant isolates repositories, builds and policies in a shared instance.
 P="${JFROG_CLI_BUILD_PROJECT:-pyapp}"
-[[ "$P" =~ ^[a-z][a-z0-9]{1,31}$ ]] || die "invalid JFrog project key: $P (lowercase letters and digits, 2-32)"
+[[ "$P" =~ ^[a-z][a-z0-9]{1,31}$ ]] || die "chave de projeto JFrog inválida: $P (use de 2 a 32 letras minúsculas ou dígitos, começando por uma letra)"
 export JFROG_CLI_BUILD_PROJECT="$P"
 
 require_env() {
   local v
   for v in "$@"; do
-    [ -n "${!v:-}" ] || die "missing environment variable: $v"
+    [ -n "${!v:-}" ] || die "variável de ambiente não definida: $v"
   done
 }
 
@@ -53,9 +53,9 @@ lock_pins() {
 jf_require_flags() {
   local cmd="$1" help f; shift
   # shellcheck disable=SC2086
-  help=$(jf $cmd --help 2>&1) || die "jf $cmd --help failed"
+  help=$(jf $cmd --help 2>&1) || die "falha ao executar jf $cmd --help"
   for f in "$@"; do
-    grep -q -- "$f" <<<"$help" || die "jf $cmd has no flag $f (check jf $cmd --help)"
+    grep -q -- "$f" <<<"$help" || die "jf $cmd não aceita a opção $f (consulte jf $cmd --help)"
   done
 }
 
@@ -71,8 +71,8 @@ build_ops_token() {
   require_env ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN JF_URL JF_OIDC_PROVIDER
   local id body
   id=$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}" \
-    | jq -r '.value // empty') || die "could not get a GitHub OIDC token"
-  [ -n "$id" ] || die "empty GitHub OIDC token"
+    | jq -r '.value // empty') || die "não foi possível obter o token OIDC do GitHub"
+  [ -n "$id" ] || die "o GitHub retornou um token OIDC vazio"
   echo "::add-mask::$id"
   body=$(jq -n --arg t "$id" --arg p "$JF_OIDC_PROVIDER" --arg m "${P}-build-scan" '{
     grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
@@ -80,8 +80,8 @@ build_ops_token() {
     subject_token: $t, provider_name: $p, identity_mapping_name: $m}')
   BUILD_OPS_TOKEN=$(curl -fsS -XPOST -H "Content-Type: application/json" \
     "${JF_URL%/}/access/api/v1/oidc/token" -d "$body" | jq -r '.access_token // empty') \
-    || die "OIDC exchange for the build operations failed"
-  [ -n "$BUILD_OPS_TOKEN" ] || die "empty token from the build operations exchange"
+    || die "falha na troca do token OIDC para as operações de build"
+  [ -n "$BUILD_OPS_TOKEN" ] || die "a troca do token OIDC para as operações de build retornou um token vazio"
   echo "::add-mask::$BUILD_OPS_TOKEN"
 }
 

@@ -28,6 +28,6 @@ jobs:
           JF_PROJECT_KEY: ${{ env.JFROG_CLI_BUILD_PROJECT }}
           JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JF_GIT_BASE_BRANCH: main
-      - name: Frogbot warning
+      - name: Aviso do Frogbot
         if: steps.frogbot.outcome == 'failure'
-        run: echo "::warning title=Frogbot::Frogbot failed. The trial refuses the upload of its results to ${JFROG_CLI_BUILD_PROJECT}-frogbot (403; Frogbot 3.7+ needs Xray Admin and Catalog Admin). Fix PRs may not be opened."
+        run: echo "::warning title=Frogbot::O Frogbot falhou. O trial recusa o envio dos resultados para ${JFROG_CLI_BUILD_PROJECT}-frogbot (403; o Frogbot 3.7+ exige Xray Admin e Catalog Admin). Os PRs de correção podem não ser abertos."

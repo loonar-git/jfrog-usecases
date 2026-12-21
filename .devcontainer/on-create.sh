@@ -6,7 +6,7 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-optional() { "$@" || echo "WARN: optional step failed: $*" >&2; }
+optional() { "$@" || echo "AVISO: falha na etapa opcional: $*" >&2; }
 
 # DESIRED_VERSION pins Helm to the version the CI uses (azure/setup-helm, version v4.3.3).
 DESIRED_VERSION=v4.3.3 bash scripts/install-prerequisites.sh --no-hooks

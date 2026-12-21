@@ -13,8 +13,8 @@ done
 if docker info >/dev/null 2>&1; then
   docker buildx inspect pyapp >/dev/null 2>&1 \
     || docker buildx create --name pyapp --driver docker-container --use >/dev/null \
-    || echo "WARN: could not create the buildx builder 'pyapp'" >&2
+    || echo "AVISO: não foi possível criar o builder 'pyapp' do buildx." >&2
 else
-  echo "WARN: dockerd is not reachable; run 'bash .devcontainer/post-start.sh' again later." >&2
+  echo "AVISO: não foi possível acessar o dockerd. Execute 'bash .devcontainer/post-start.sh' novamente mais tarde." >&2
 fi
 exit 0

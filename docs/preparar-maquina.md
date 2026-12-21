@@ -232,7 +232,7 @@ No VS Code (no Windows, com a janela conectada ao WSL):
 ### C5. Confira tudo
 
 ```bash
-~/jfrog-usecases-original/scripts/install-prerequisites.sh --check   # "all prerequisites present"
+~/jfrog-usecases-original/scripts/install-prerequisites.sh --check   # "Todos os pré-requisitos estão disponíveis."
 python3.13 --version             # Python 3.13.x
 docker run --rm hello-world      # Hello from Docker!
 docker buildx version
@@ -320,7 +320,7 @@ jf rt ping                     # OK
 ```bash
 docker login "$JF_HOST"                         # usuário da plataforma e token; só para as seções 1 e 4 do docs/demo.md
 docker buildx ls                                # o builder pyapp aparece na lista
-bash scripts/install-prerequisites.sh --check   # "all prerequisites present"
+bash scripts/install-prerequisites.sh --check   # "Todos os pré-requisitos estão disponíveis."
 pytest                                          # testes do app, com cobertura mínima de 90%
 gh auth status
 jf rt ping                                      # OK

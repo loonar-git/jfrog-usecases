@@ -9,19 +9,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
 source ci/lib.sh
-[ $# -eq 2 ] || die "usage: $0 <qa|prod> <X.Y.Z-N>"
+[ $# -eq 2 ] || die "Uso: $0 <qa|prod> <X.Y.Z-N>"
 ALVO="$1"; TAG="$2"
-[[ "$ALVO" =~ ^(qa|prod)$ ]] || die "invalid target: $ALVO"
-[[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || die "invalid image tag: $TAG (e.g. 1.5.0-1)"
+[[ "$ALVO" =~ ^(qa|prod)$ ]] || die "destino inválido: $ALVO (use qa ou prod)"
+[[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || die "tag de imagem inválida: $TAG (exemplo: 1.5.0-1)"
 require_env JF_HOST JF_USER JF_TOKEN CHART_VERSION
-[[ "$CHART_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid CHART_VERSION: $CHART_VERSION"
+[[ "$CHART_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "valor inválido para CHART_VERSION: $CHART_VERSION"
 NS="pyapp-$ALVO"
 REPO="$JF_HOST/${P}-docker-${ALVO}-local/pyapp"
 
 # Only what is in the stage repository, and always by digest; the deploy never uses the tag
 DIGEST=$(docker buildx imagetools inspect "$REPO:$TAG" | awk '/^Digest:/ && !f {print $2; f=1}')
-[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || die "digest not found for $REPO:$TAG"
-echo "Deploying $REPO@$DIGEST ($TAG)"
+[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || die "digest não encontrado para $REPO:$TAG"
+echo "Implantando $REPO@$DIGEST ($TAG)"
 
 tmp=$(mktemp -d)
 cleanup() { rm -rf "$tmp"; [ -z "${PF:-}" ] || kill "$PF" 2>/dev/null || true; helm registry logout "$JF_HOST" > /dev/null 2>&1 || true; }
@@ -49,8 +49,8 @@ for _ in $(seq 30); do curl -fs -o /dev/null http://127.0.0.1:18080/health && br
 curl -fsS http://127.0.0.1:18080/health
 versao=$(curl -fsS http://127.0.0.1:18080/version)
 echo "$versao"
-[[ "$versao" == *"\"image\":\"$TAG\""* ]] || die "unexpected version: $versao"
+[[ "$versao" == *"\"image\":\"$TAG\""* ]] || die "versão inesperada: $versao"
 running=$(kubectl -n "$NS" get deploy pyapp -o jsonpath='{.spec.template.spec.containers[0].image}')
-[ "$running" = "$REPO@$DIGEST" ] || die "deployment runs $running, expected $REPO@$DIGEST"
+[ "$running" = "$REPO@$DIGEST" ] || die "o Deployment executa $running, mas a imagem esperada é $REPO@$DIGEST"
 helm -n "$NS" history pyapp
-echo "Deployed to $ALVO: $REPO@$DIGEST ($TAG, chart $CHART_VERSION)"
+echo "Imagem implantada em $ALVO: $REPO@$DIGEST ($TAG, chart $CHART_VERSION)"

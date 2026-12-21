@@ -9,13 +9,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
 source ci/lib.sh
-[ $# -eq 1 ] || die "usage: $0 <app version>"
-[[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid app version: $1"
+[ $# -eq 1 ] || die "Uso: $0 <versão do app>"
+[[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "versão inválida do app: $1"
 require_env JF_HOST JF_USER JF_TOKEN
 export APP_VERSION="$1" REBUILD_REASON=dependencias
 REG="$JF_HOST"
 if [ -n "${UPGRADE_PACKAGE:-}" ] && [[ ! "$UPGRADE_PACKAGE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]]; then
-  die "invalid package name: $UPGRADE_PACKAGE"
+  die "nome de pacote inválido: $UPGRADE_PACKAGE"
 fi
 gh_output "published=false"
 gh_output "lock_changed=false"
@@ -29,17 +29,17 @@ revs() {
 }
 N=""; REPO=""
 read -r N REPO < <(revs | tail -1) || true
-[ -n "$N" ] || die "no image of ${APP_VERSION} published"
+[ -n "$N" ] || die "nenhuma imagem publicada para a versão ${APP_VERSION}"
 REF="$REG/$REPO/pyapp:${APP_VERSION}-${N}"
 export IMAGE_REV=$((N + 1))
 CAND="$REG/${P}-docker-dev-local/pyapp:${APP_VERSION}-${IMAGE_REV}"
-echo "Reference: $REF  Candidate: $CAND"
+echo "Imagem de referência: $REF  Imagem candidata: $CAND"
 
 # 2. Same wheel as the release, from the release repository (no republication)
 rm -rf dist && mkdir dist
 jf rt download "${P}-pypi-release-local/pyapp/${APP_VERSION}/*.whl" dist/ --flat
 compgen -G "dist/pyapp-${APP_VERSION}-py3-none-any.whl" > /dev/null \
-  || die "wheel pyapp-${APP_VERSION} not found in ${P}-pypi-release-local"
+  || die "wheel pyapp-${APP_VERSION} não encontrado em ${P}-pypi-release-local"
 
 # 3. Lock rebuilt through Artifactory, within the ranges of pyproject.toml
 before=$(sha256sum requirements.lock requirements-dev.lock)
@@ -78,7 +78,7 @@ docker pull -q "$REF" > /dev/null
 pacotes "$REF" > pacotes-ref.txt
 pacotes "$CAND" > pacotes-cand.txt
 if diff pacotes-ref.txt pacotes-cand.txt > mudancas.txt; then
-  echo "Nothing changed compared with ${APP_VERSION}-${N}: no new version."
+  echo "Nenhum pacote mudou em relação a ${APP_VERSION}-${N}. Não será gerada uma nova versão."
   exit 0
 fi
 cat mudancas.txt
@@ -91,7 +91,7 @@ for _ in $(seq 30); do
   sleep 1
 done
 versao=$(curl -fsS http://127.0.0.1:8080/version)
-[[ "$versao" == *"\"image\":\"${APP_VERSION}-${IMAGE_REV}\""* ]] || die "unexpected version: $versao"
+[[ "$versao" == *"\"image\":\"${APP_VERSION}-${IMAGE_REV}\""* ]] || die "versão inesperada: $versao"
 
 # 7. Policies, push and properties, as in the release; lock and changes to Generic
 ./ci/publish-image.sh "$CAND"

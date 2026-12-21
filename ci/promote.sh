@@ -14,14 +14,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
 source ci/lib.sh
-[ $# -eq 3 ] || die "usage: $0 <build> <number> <qa|prod>"
+[ $# -eq 3 ] || die "Uso: $0 <build> <número> <qa|prod>"
 B="$1"; N="$2"; ALVO="$3"
-[[ "$B" =~ ^(pyapp|pyapp-image-rebuild)$ ]] || die "invalid build: $B"
-[[ "$N" =~ ^[0-9]+(-[0-9]+\.[0-9]+\.[0-9]+)?$ ]] || die "invalid build number: $N"
+[[ "$B" =~ ^(pyapp|pyapp-image-rebuild)$ ]] || die "build inválido: $B"
+[[ "$N" =~ ^[0-9]+(-[0-9]+\.[0-9]+\.[0-9]+)?$ ]] || die "número de build inválido: $N"
 case "$ALVO" in
   qa)   DE=dev; PARA=qa;   PYPI_DE=${P}-pypi-dev-local; PYPI_PARA=${P}-pypi-qa-local;      STATUS=QA ;;
   prod) DE=qa;  PARA=prod; PYPI_DE=${P}-pypi-qa-local;  PYPI_PARA=${P}-pypi-release-local; STATUS=PROD ;;
-  *) die "invalid target: $ALVO (use qa or prod)" ;;
+  *) die "destino inválido: $ALVO (use qa ou prod)" ;;
 esac
 jf_require_flags "rt docker-promote" --source-tag --target-tag --copy
 jf_require_flags "rt copy" --build --project --fail-no-op
@@ -33,12 +33,12 @@ jf_build_scan "$B" "$N"      # gate: stops here if the watch fails the build
 TAG=$(jf rt search --build="$B/$N" --project="$P" "${P}-docker-dev-local/pyapp/*/manifest.json" \
   | jq -r '.[].path' | sed -E 's|^[^/]+/pyapp/([^/]+)/manifest\.json$|\1|' | sort -u)
 [ "$(wc -l <<<"$TAG")" -eq 1 ] && [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] \
-  || die "expected one image in ${P}-docker-dev-local for $B/$N, got: $TAG"
+  || die "esperava uma única imagem em ${P}-docker-dev-local para $B/$N, mas encontrei: $TAG"
 
 # 1. Image: the same digest, copied tag by tag (the tag is never reused, so nothing is overwritten)
 # Already there (a rerun after a later step failed): Strict Tag Overwrite would refuse the copy
 if [ "$(jf rt search "${P}-docker-${PARA}-local/pyapp/${TAG}/manifest.json" | jq length)" -eq 1 ]; then
-  echo "pyapp:$TAG already in ${P}-docker-${PARA}-local"
+  echo "pyapp:$TAG já está em ${P}-docker-${PARA}-local"
 else
   jf rt docker-promote pyapp "${P}-docker-${DE}-local" "${P}-docker-${PARA}-local" \
     --source-tag="$TAG" --target-tag="$TAG" --copy
@@ -55,18 +55,18 @@ for par in "${pares[@]}"; do
   de=$(jf rt search --build="$B/$N" --project="$P" "${par%%:*}/" | jq length)
   para=$(jf rt search --build="$B/$N" --project="$P" "${par#*:}/" | jq length)
   if [ "$para" -gt 0 ] && [ "$para" -eq "$de" ]; then
-    echo "${par#*:} already has the $de files of $B/$N"
+    echo "${par#*:} já contém todos os arquivos de $B/$N (total: $de)"
     continue
   fi
   jf rt copy "${par%%:*}/(*)" "${par#*:}/{1}" --build="$B/$N" --project="$P" --fail-no-op
 done
 
 # 3. Build status (QA or PROD) in the promotion history
-jf_build_status "$B" "$N" "$STATUS" "pyapp:$TAG to $PARA" \
-  || die "could not record status $STATUS on build $B/$N"
+jf_build_status "$B" "$N" "$STATUS" "pyapp:$TAG para $PARA" \
+  || die "não foi possível registrar o status $STATUS no build $B/$N"
 
 # The image must now be in the target stage
 [ "$(jf rt search "${P}-docker-${PARA}-local/pyapp/${TAG}/manifest.json" | jq length)" -eq 1 ] \
-  || die "pyapp:$TAG not found in ${P}-docker-${PARA}-local after the promotion"
+  || die "imagem pyapp:$TAG não encontrada em ${P}-docker-${PARA}-local após a promoção"
 gh_output "tag=$TAG"
-echo "Promoted to ${PARA}: pyapp:$TAG"
+echo "Imagem promovida para ${PARA}: pyapp:$TAG"

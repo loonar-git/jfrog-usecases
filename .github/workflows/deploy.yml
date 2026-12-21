@@ -7,7 +7,7 @@ on:
         type: choice
         options: [qa, prod]
       tag:
-        description: Image tag already in the stage (e.g. 1.5.0-1); for a rollback, the previous one
+        description: Tag da imagem já disponível no estágio (exemplo 1.5.0-1). Para reverter, informe a tag anterior.
         required: true
 permissions:
   contents: read
@@ -47,7 +47,7 @@ jobs:
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           cluster_name: pyapp-${{ inputs.ambiente }}
-      - name: Deploy by digest and environment tests
+      - name: Implantação por digest e testes no ambiente
         env:
           JF_USER: ${{ steps.jf.outputs.oidc-user }}
           JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}

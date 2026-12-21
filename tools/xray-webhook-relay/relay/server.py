@@ -42,11 +42,11 @@ class Config:
 
     def validate(self) -> None:
         if len(self.secret) < 24:
-            raise SystemExit("RELAY_SECRET must have at least 24 characters")
+            raise SystemExit("RELAY_SECRET deve ter pelo menos 24 caracteres.")
         if self.mode not in ("dispatch", "log"):
-            raise SystemExit("RELAY_MODE must be dispatch or log")
+            raise SystemExit("RELAY_MODE deve ser dispatch ou log.")
         if self.mode == "dispatch" and (not self.repo or not self.token):
-            raise SystemExit("GH_REPO and GH_TOKEN are required in dispatch mode")
+            raise SystemExit("GH_REPO e GH_TOKEN são obrigatórios no modo dispatch.")
 
 
 def dispatch(config: Config, payload: dict[str, str], opener=urllib.request.urlopen) -> int:

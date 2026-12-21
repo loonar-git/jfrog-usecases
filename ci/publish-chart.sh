@@ -11,7 +11,7 @@ source ci/lib.sh
 require_env JF_HOST JF_USER JF_TOKEN
 CHART=deploy/helm/pyapp
 VERSION=$(helm show chart "$CHART" | awk '/^version:/ && !f {print $2; f=1}')
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid chart version in $CHART/Chart.yaml: $VERSION"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "versão inválida do chart em $CHART/Chart.yaml: $VERSION"
 REF="oci://${JF_HOST}/${P}-helm-local/pyapp"
 
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"; helm registry logout "$JF_HOST" > /dev/null 2>&1 || true' EXIT
@@ -19,11 +19,11 @@ printf '%s' "$JF_TOKEN" | helm registry login "$JF_HOST" --username "$JF_USER" -
 
 # A published version is never overwritten: bump version in Chart.yaml for any change
 if helm show chart "$REF" --version "$VERSION" > /dev/null 2>&1; then
-  die "chart pyapp $VERSION is already in ${P}-helm-local: bump version in $CHART/Chart.yaml"
+  die "o chart pyapp $VERSION já está em ${P}-helm-local. Incremente a versão em $CHART/Chart.yaml."
 fi
 
 helm lint --strict "$CHART" --set image.repository=example.invalid/pyapp \
   --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
 helm package "$CHART" -d "$tmp"
 helm push "$tmp/pyapp-${VERSION}.tgz" "oci://${JF_HOST}/${P}-helm-local"
-echo "Published pyapp chart $VERSION. Set the GitHub variable: gh variable set PYAPP_CHART_VERSION --body $VERSION"
+echo "Chart pyapp $VERSION publicado. Defina a variável no GitHub: gh variable set PYAPP_CHART_VERSION --body $VERSION"

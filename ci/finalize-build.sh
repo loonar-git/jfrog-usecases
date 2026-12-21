@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 source ci/lib.sh
 require_env JFROG_CLI_BUILD_NAME JFROG_CLI_BUILD_NUMBER APP_VERSION IMAGE_REV
 for v in JF_TOKEN JF_USER JFROG_ACCESS_TOKEN JF_ACCESS_TOKEN; do
-  [ -z "${!v:-}" ] || die "$v is set: run this step without credential variables"
+  [ -z "${!v:-}" ] || die "a variável $v está definida. Execute esta etapa sem variáveis de credenciais."
 done
 B="$JFROG_CLI_BUILD_NAME"; N="$JFROG_CLI_BUILD_NUMBER"
 

@@ -202,6 +202,8 @@ platform/check-trial.sh --info   # só lê: versões encontradas e limitações 
 platform/check-trial.sh          # o mesmo relatório e depois os testes; pergunta antes de gravar e antes de apagar
 ```
 
+Nas duas confirmações `[s/N]`, digite `s` ou `sim` para confirmar. Pressione Enter para recusar. Se recusar a primeira, o script não grava nada no trial. Se recusar a segunda, os dados de teste são mantidos.
+
 O relatório começa pela plataforma encontrada: versões do Artifactory, do Xray, do serviço de evidências e da JFrog CLI, e as evidências que já existem nos Release Bundles do seu projeto. Depois vem a tabela de limitações conhecidas do Enterprise X, com o que o projeto faz em cada caso. A API de uma instância SaaS não informa o nome da assinatura: confira em Administration → Subscription.
 
 Anote o resultado de `reports/check-trial-*.md` na seção 10. Como ler:
@@ -393,7 +395,7 @@ Resultados da preparação completa feita em 14 e 15/12/2026, num trial Enterpri
 | Sintoma | Causa | O que fazer |
 | --- | --- | --- |
 | O workflow tenta resolver ou publicar em `pyapp-*` e recebe 403 | Falta a variável `PYAPP_PROJECT` no seu repositório, e o workflow caiu na chave padrão `pyapp`. O token OIDC só tem papéis no seu projeto, por isso a JFrog recusa | `gh variable set PYAPP_PROJECT --body "<chave>"` (seção 0.1) e rode o workflow de novo |
-| `invalid JFrog project key` | Chave fora do formato: maiúscula, hífen, começa por dígito ou tem mais de 32 caracteres | Escolha outra chave e refaça a seção 0.1 |
+| `chave de projeto JFrog inválida` | Chave fora do formato: maiúscula, hífen, começa por dígito ou tem mais de 32 caracteres | Escolha outra chave e refaça a seção 0.1 |
 | A troca de token OIDC falha com provedor não encontrado, ou 401/403 logo no `setup-jfrog-cli` | `JF_OIDC_PROVIDER` diferente de `github-<chave>`, ou `github_repository` do Terraform diferente do seu repositório | Confira os dois valores da seção 0.1 e reaplique o Terraform se o `github_repository` mudou |
 | O `plan` quer criar `pyapp-*` ou destruir recursos de outra chave | `terraform.tfvars` sem `project_key`, ou estado de outra pessoa na pasta | Pare. Corrija o `project_key` ou use o seu próprio estado (seção 0.1) |
 | O apply religou o Fail Build da `${P}-security` | `xray_block` no `terraform.tfvars`, que vale mais que `TF_VAR_*` | Tire a variável do `terraform.tfvars` e use `-var` em todo apply (seção 8, passo 3) |

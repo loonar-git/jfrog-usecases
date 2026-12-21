@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ci/install-scanners.sh <dir> — downloads gitleaks and hadolint, pinned by version and SHA-256.
 set -euo pipefail
-DIR="${1:?usage: $0 <dir>}"; mkdir -p "$DIR"
+DIR="${1:?Uso: $0 <diretório>}"; mkdir -p "$DIR"
 GITLEAKS_VERSION=8.30.1
 GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 HADOLINT_VERSION=2.16.1

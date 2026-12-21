@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# scripts/install-prerequisites.sh — installs the developer tools this project needs.
-# Target: Ubuntu/Debian, native or WSL. Idempotent: tools already present are skipped.
+# scripts/install-prerequisites.sh — instala as ferramentas de desenvolvimento do projeto.
+# Para Ubuntu ou Debian, nativo ou no WSL. Pula as ferramentas já instaladas.
 #
-# Usage:
-#   scripts/install-prerequisites.sh            # install what is missing
-#   scripts/install-prerequisites.sh --check    # only report what is missing
-#   scripts/install-prerequisites.sh --no-hooks # skip "pre-commit install"
+# Uso:
+#   scripts/install-prerequisites.sh            # instala o que falta
+#   scripts/install-prerequisites.sh --check    # só verifica o que falta
+#   scripts/install-prerequisites.sh --no-hooks # não executa "pre-commit install"
 #
 # Sources (official installers only):
 #   uv           https://astral.sh/uv/install.sh
@@ -24,8 +24,8 @@ for arg in "$@"; do
   case "$arg" in
     --check) CHECK_ONLY=true ;;
     --no-hooks) INSTALL_HOOKS=false ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
-    *) echo "unknown option: $arg" >&2; exit 2 ;;
+    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+    *) echo "Opção desconhecida: $arg" >&2; exit 2 ;;
   esac
 done
 
@@ -37,7 +37,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 missing=()
 log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33mwarn:\033[0m %s\n' "$*" >&2; }
+warn() { printf '\033[1;33mAVISO:\033[0m %s\n' "$*" >&2; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 SUDO=""
@@ -49,17 +49,17 @@ need() {
   # need <command> <label> <installer function>
   local cmd="$1" label="$2" fn="$3"
   if have "$cmd"; then
-    log "$label: ok ($(command -v "$cmd"))"
+    log "$label: disponível ($(command -v "$cmd"))"
     return 0
   fi
   if $CHECK_ONLY; then
-    warn "$label: missing"
+    warn "$label: não encontrado"
     missing+=("$label")
     return 0
   fi
-  log "$label: installing"
+  log "Instalando $label"
   if ! "$fn" || ! have "$cmd"; then
-    warn "$label: installation failed"
+    warn "$label: falha na instalação"
     missing+=("$label")
   fi
 }
@@ -125,10 +125,10 @@ install_helm() {
 
 install_docker() {
   if is_wsl; then
-    warn "Docker: install Docker Desktop on Windows and enable WSL integration for this distro"
+    warn "Docker: instale o Docker Desktop no Windows e ative a integração com o WSL para esta distribuição."
     warn "        https://docs.docker.com/desktop/features/wsl/"
   else
-    warn "Docker: install Docker Engine following https://docs.docker.com/engine/install/"
+    warn "Docker: instale o Docker Engine conforme as instruções em https://docs.docker.com/engine/install/"
   fi
   return 1
 }
@@ -136,12 +136,12 @@ install_docker() {
 # --- main -------------------------------------------------------------------
 
 if ! have apt-get; then
-  warn "apt-get not found: this script supports Ubuntu/Debian only; running in --check mode"
+  warn "apt-get não encontrado. Este script só oferece suporte ao Ubuntu e ao Debian. Apenas a verificação será executada (--check)."
   CHECK_ONLY=true
 fi
 
 if ! $CHECK_ONLY; then
-  log "base packages (curl, git, jq, shellcheck, gnupg)"
+  log "Instalando os pacotes básicos (curl, git, jq, shellcheck, gnupg)"
   install_apt_base
 fi
 
@@ -160,26 +160,26 @@ need docker     "Docker"      install_docker
 
 if have docker; then
   if docker buildx version >/dev/null 2>&1; then
-    log "Docker buildx: ok"
+    log "Docker buildx: disponível"
   else
-    warn "Docker buildx: missing (comes with Docker Desktop and the docker-buildx-plugin package)"
+    warn "Docker buildx: não encontrado. Ele vem com o Docker Desktop ou com o pacote docker-buildx-plugin."
     missing+=("Docker buildx")
   fi
 fi
 
 if ! $CHECK_ONLY && $INSTALL_HOOKS && have pre-commit && [ -d "$REPO_ROOT/.git" ]; then
-  log "installing git hooks (pre-commit install)"
+  log "Instalando os hooks do Git (pre-commit install)"
   (cd "$REPO_ROOT" && pre-commit install)
 fi
 
 echo
 if [ "${#missing[@]}" -eq 0 ]; then
-  log "all prerequisites present"
+  log "Todos os pré-requisitos estão disponíveis."
 else
-  warn "missing: ${missing[*]}"
+  warn "Pré-requisitos ausentes: ${missing[*]}"
 fi
 if ! grep -qs '.local/bin' "$HOME/.profile" "$HOME/.bashrc"; then
-  warn "add \$HOME/.local/bin to PATH in your shell profile (uv, python3.13 and pre-commit live there)"
+  warn "Adicione \$HOME/.local/bin ao PATH no perfil do shell. É lá que ficam uv, python3.13 e pre-commit."
 fi
-echo "Next: cp config/env.example .env, fill it in, then run 'jf login' and 'gh auth login'."
+echo "Próximos passos: execute 'cp config/env.example .env', preencha o arquivo .env e execute 'jf login' e 'gh auth login'."
 [ "${#missing[@]}" -eq 0 ]

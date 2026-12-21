@@ -8,18 +8,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
 source ci/lib.sh
-[ $# -eq 1 ] || die "usage: $0 <image:tag>"
+[ $# -eq 1 ] || die "Uso: $0 <imagem:tag>"
 require_env JF_HOST JF_USER JF_TOKEN APP_VERSION IMAGE_REV
-[[ "${CACHE_EXPORT:-1}" =~ ^[01]$ ]] || die "CACHE_EXPORT must be 0 or 1: ${CACHE_EXPORT}"
+[[ "${CACHE_EXPORT:-1}" =~ ^[01]$ ]] || die "CACHE_EXPORT deve ser 0 ou 1: ${CACHE_EXPORT}"
 IMG="$1"; REG="$JF_HOST"
-compgen -G "dist/*.whl" > /dev/null || die "no wheel in dist/"
+compgen -G "dist/*.whl" > /dev/null || die "nenhum wheel encontrado em dist/"
 
 # Base digest, saved to become an image property
 if [ -z "${BASE_DIGEST:-}" ]; then
   BASE_DIGEST=$(docker buildx imagetools inspect "$REG/${P}-docker/python:3.13-slim" \
     | awk '/^Digest:/ && !f {print $2; f=1}')
 fi
-[[ "${BASE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || die "base digest not found or invalid: ${BASE_DIGEST:-}"
+[[ "${BASE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || die "digest da imagem base ausente ou inválido: ${BASE_DIGEST:-}"
 echo "$BASE_DIGEST" > .base_digest
 
 # Credentials only as BuildKit secrets, in temporary files removed on exit

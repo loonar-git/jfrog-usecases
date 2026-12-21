@@ -22,57 +22,61 @@ INFO_ONLY=false
 case "${1:-}" in
   --info) INFO_ONLY=true ;;
   "") ;;
-  *) die "unknown option: $1 (use --info for the read-only report)" ;;
+  *) die "opção desconhecida: $1 (use --info para gerar o relatório sem alterar o trial)" ;;
 esac
 
 # --- 0. Platform found and known limitations (read-only) -----------------------------------
 # Versions come from the platform; the subscription name is not exposed by the API of a SaaS
 # instance (/api/system/licenses answers "Artifactory Online does not require license").
-rt_version=$(jf rt curl -s /api/system/version 2>/dev/null | jq -r '.version // "unknown"' 2>/dev/null || echo unknown)
-xr_version=$(jf xr curl -s /api/v1/system/version 2>/dev/null | jq -r '.xray_version // "unknown"' 2>/dev/null || echo unknown)
-evd_version=$(jf api /evidence/api/v1/system/version 2>/dev/null || echo unknown)
+rt_version=$(jf rt curl -s /api/system/version 2>/dev/null | jq -r '.version // "indisponível"' 2>/dev/null || echo indisponível)
+xr_version=$(jf xr curl -s /api/v1/system/version 2>/dev/null | jq -r '.xray_version // "indisponível"' 2>/dev/null || echo indisponível)
+evd_version=$(jf api /evidence/api/v1/system/version 2>/dev/null || echo indisponível)
 cli_version=$(jf --version 2>/dev/null | awk '{print $NF}')
 # Evidence already attached to the Release Bundles of the project (Xray creates a CycloneDX VEX
 # for each scanned Release Bundle v2, even when jf evd create is refused)
 q=$(jq -nc --arg r "$P-release-bundles-v2" '{query: "{ evidence { searchEvidence(where: {hasSubjectWith: {repositoryKey: \"\($r)\"}}, first: 100) { totalCount edges { node { predicateSlug createdBy } } } } }"}')
 evd_rb=$(jf api /onemodel/api/v1/graphql -X POST -H 'Content-Type: application/json' -d "$q" 2>/dev/null \
-  | jq -r '.data.evidence.searchEvidence | "\(.totalCount) (\([.edges[].node | "\(.predicateSlug) by \(.createdBy | split("@")[0])"] | unique | join(", ")))"' 2>/dev/null || echo unknown)
+  | jq -r '.data.evidence.searchEvidence | "\(.totalCount) (\([.edges[].node | "\(.predicateSlug) por \(.createdBy | split("@")[0])"] | unique | join(", ")))"' 2>/dev/null || echo indisponível)
 
 {
-  printf '# check-trial %s\n\n## Platform found\n\n| Item | Value |\n| --- | --- |\n' "$N"
-  printf '| JFrog project | %s |\n' "$P"
-  printf '| Artifactory | %s |\n| Xray | %s |\n| Evidence service | %s |\n| JFrog CLI | %s |\n' \
+  printf '# Verificação do trial %s\n\n## Plataforma encontrada\n\n| Item | Valor |\n| --- | --- |\n' "$N"
+  printf '| Projeto JFrog | %s |\n' "$P"
+  printf '| Artifactory | %s |\n| Xray | %s |\n| Serviço de evidências | %s |\n| JFrog CLI | %s |\n' \
     "$rt_version" "$xr_version" "$evd_version" "$cli_version"
-  printf '| Subscription | Not exposed by the API: check Administration -> Subscription (expected: Enterprise X Trial) |\n'
-  printf '| Evidence on %s-release-bundles-v2 | %s |\n' "$P" "$evd_rb"
+  printf '| Assinatura | A API não informa a assinatura. Confira em Administration → Subscription (esperada: Enterprise X Trial). |\n'
+  printf '| Evidências em %s-release-bundles-v2 | %s |\n' "$P" "$evd_rb"
   cat <<'MD'
 
-## Known limitations of the Enterprise X trial (tested 11 to 15/12/2026)
+## Limitações conhecidas do trial Enterprise X (testes de 11 a 15/12/2026)
 
-| Feature | Behaviour in the trial | What the project does |
+| Recurso | Comportamento no trial | O que o projeto faz |
 | --- | --- | --- |
-| Evidence (`jf evd create`) | Refused: "evidence deployment requires an Enterprise+ license". The Evidence tab shows on packages and builds, but stays empty. Only Xray adds evidence by itself: a CycloneDX VEX on each scanned Release Bundle v2, the only evidence in the Content Graph | Plan B: reports as build info artifacts with properties; the signature comes from the Release Bundle |
-| Release Bundle v2 promotion | Ended on 31/07/2026 (AppTrust replaces it, Enterprise+ only) | Promotion by copy plus build status (`ci/promote.sh`); the bundle is only the signed record |
-| `jf rt build-promote --source-repo` | Refused: "Unable to find artifacts of build ..." | `jf rt copy --build` per repository, then the build status |
-| Advanced Security (contextual analysis, SAST, secrets, IaC) | Blocked | Bandit, gitleaks and Hadolint in CI |
-| Curation and Catalog | Blocked | Xray policies and watches; the Frogbot result upload answers 403 (needs Catalog Admin), so it only warns |
-| AppTrust, Runtime, Distribution, Edge, Workers, Connect, JFrog ML, multi-site, Smart Archiving | Blocked or absent | Out of scope; shown as evolution |
-| `TRIGGER_SECURITY` in a custom project role | Refused (admin action) | Not used by the CI roles |
-| Cleanup Policies | Created inactive by the API | Second `terraform apply -var cleanup_enabled=true` |
-| Build scan and build status with project roles only | 403 | Second OIDC exchange with the `<project>-ci-build-scan` group (`build_ops_token`) |
-| Trial validity | Ends on the date shown in the Launcher; email verification needed for full access | Check before the demo |
+| Evidências (`jf evd create`) | A publicação de evidências exige licença Enterprise+. A aba Evidence aparece nos pacotes e builds, mas fica vazia. A única evidência no Content Graph é o documento CycloneDX VEX que o Xray anexa automaticamente a cada Release Bundle v2 analisado. | Plano B: publica os relatórios como artefatos do build info com propriedades. O Release Bundle fornece a assinatura. |
+| Promoção de Release Bundle v2 | Encerrada em 31/07/2026. O AppTrust a substitui apenas no Enterprise+. | Promove por cópia e registra o status do build (`ci/promote.sh`). O bundle serve apenas como registro assinado. |
+| `jf rt build-promote --source-repo` | O comando falha porque não encontra os artefatos do build. | Executa `jf rt copy --build` por repositório e depois registra o status do build. |
+| Advanced Security (análise contextual, SAST, segredos, IaC) | Bloqueado | Usa Bandit, gitleaks e Hadolint no CI. |
+| Curation e Catalog | Bloqueados | Usa políticas e watches do Xray. O envio dos resultados do Frogbot retorna 403 por exigir Catalog Admin, por isso o CI emite apenas um aviso. |
+| AppTrust, Runtime, Distribution, Edge, Workers, Connect, JFrog ML, múltiplos sites, Smart Archiving | Bloqueados ou ausentes | Fora do escopo da demonstração. São apresentados como possibilidades de evolução. |
+| `TRIGGER_SECURITY` em uma função personalizada do projeto | Recusado por ser uma ação administrativa | As funções do CI não usam essa permissão. |
+| Cleanup Policies | A API cria as políticas desativadas. | Executa `terraform apply -var cleanup_enabled=true` em uma segunda etapa. |
+| Varredura e status do build apenas com funções do projeto | 403 | Faz uma segunda troca de token OIDC com o grupo `<projeto>-ci-build-scan` (`build_ops_token`). |
+| Validade do trial | Termina na data exibida no Launcher. O acesso total exige verificação de e-mail. | Confira antes da demonstração. |
 MD
 } > "$OUT"
 tail -n +3 "$OUT"
 
-if $INFO_ONLY; then echo; echo "Results: $OUT"; exit 0; fi
+if $INFO_ONLY; then echo; echo "Resultados: $OUT"; exit 0; fi
+
+confirm() {
+  local answer
+  read -r -p "$1 [s/N] " answer && [[ "${answer,,}" == s || "${answer,,}" == sim ]]
+}
 
 echo
-echo "This script writes to the JFrog trial (build $B/$N, path check/ in DEV and QA)."
-read -r -p "Continue? [y/N] " ok
-[ "$ok" = "y" ] || { echo "Aborted."; exit 1; }
+echo "Este script grava dados no trial da JFrog (build $B/$N, caminho check/ em DEV e QA)."
+confirm "Deseja continuar?" || { echo "Operação cancelada."; exit 1; }
 
-printf '\n## Tests\n\n| Step | Result | Detail |\n| --- | --- | --- |\n' >> "$OUT"
+printf '\n## Testes\n\n| Etapa | Resultado | Detalhes |\n| --- | --- | --- |\n' >> "$OUT"
 record() { printf '| %s | %s | %s |\n' "$1" "$2" "${3//|/\/}" >> "$OUT"; echo "[$2] $1: $3"; }
 # Useful error line: the API "message" when the output ends in a JSON error, else the last line
 why() {
@@ -97,8 +101,8 @@ step1() {
   jf evd verify --subject-repo-path "$P-generic-dev-local/check/$N/evidence-subject.txt" \
     --public-keys "$tmp/evd.pub" --project="$P"
 }
-if out=$(step1 2>&1); then record "1. jf evd create + verify" PASS "evidence created and verified"
-else record "1. jf evd create + verify" FAIL "$(why "$out") -> adopt plan B (evidence is Enterprise+; only the Xray VEX on Release Bundles appears)"; fi
+if out=$(step1 2>&1); then record "1. jf evd create e jf evd verify" SUCESSO "evidência criada e verificada"
+else record "1. jf evd create e jf evd verify" FALHA "$(why "$out") → adote o plano B (a publicação de evidências exige Enterprise+; só aparece o VEX do Xray nos Release Bundles)"; fi
 
 # --- 2. Promotion as ci/promote.sh does it: copy by build, then status -------------------
 # (build-promote --source-repo is refused by the trial: "Unable to find artifacts of build ...")
@@ -126,13 +130,13 @@ PY
     "/api/build/promote/$B/$N?project=$P" -d '{"status":"QA","comment":"check-trial"}' > /dev/null || return 1
   g=$(jf rt search "$P-generic-qa-local/check/$N/*" | jq -r '.[].path')
   w=$(jf rt search "$P-pypi-qa-local/check/$N/*" | jq -r '.[].path')
-  [ "$g" = "$P-generic-qa-local/check/$N/check.txt" ] || { echo "generic QA has: $g"; return 1; }
-  [ "$w" = "$P-pypi-qa-local/check/$N/pyapp_check-0.0.1-py3-none-any.whl" ] || { echo "pypi QA has: $w"; return 1; }
+  [ "$g" = "$P-generic-qa-local/check/$N/check.txt" ] || { echo "conteúdo do repositório Generic de QA: $g"; return 1; }
+  [ "$w" = "$P-pypi-qa-local/check/$N/pyapp_check-0.0.1-py3-none-any.whl" ] || { echo "conteúdo do repositório PyPI de QA: $w"; return 1; }
   st=$(jf rt curl -sS "/api/build/$B/$N?project=$P" | jq -r '[.buildInfo.statuses[]?.status] | join(",")')
-  [[ ",$st," == *",QA,"* ]] || { echo "build status: '$st', expected QA"; return 1; }
+  [[ ",$st," == *",QA,"* ]] || { echo "status do build: '$st', esperado: QA"; return 1; }
 }
-if out=$(step2 2>&1); then record "2. promotion (copy by build + status)" PASS "each copy took only its repository; build status QA"
-else record "2. promotion (copy by build + status)" FAIL "$(why "$out") -> adjust ci/promote.sh"; fi
+if out=$(step2 2>&1); then record "2. Promoção (cópia por build e registro do status)" SUCESSO "cada cópia incluiu apenas os arquivos do respectivo repositório; status do build: QA"
+else record "2. Promoção (cópia por build e registro do status)" FALHA "$(why "$out") → ajuste ci/promote.sh"; fi
 
 # --- 3. Release Bundle v2 signed with pyapp-rb ---------------------------------------------
 step3() {
@@ -140,30 +144,29 @@ step3() {
   printf '{"files":[{"build":"%s/%s","project":"%s"}]}\n' "$B" "$N" "$P" > "$tmp/rb-spec.json"
   jf release-bundle-create $B "0.0.1-$N" --spec="$tmp/rb-spec.json" --signing-key=pyapp-rb --project="$P"
 }
-if out=$(step3 2>&1); then record "3. release-bundle-create" PASS "bundle $B 0.0.1-$N signed with pyapp-rb"
-else record "3. release-bundle-create" FAIL "$(why "$out")"; fi
+if out=$(step3 2>&1); then record "3. release-bundle-create" SUCESSO "Release Bundle $B 0.0.1-$N assinado com pyapp-rb"
+else record "3. release-bundle-create" FALHA "$(why "$out")"; fi
 
 # --- 4. Build scan -------------------------------------------------------------------------
 step4() {
   jf_require_flags "build-scan" --project --fail || return 1
   jf build-scan $B "$N" --project="$P" --fail=false
 }
-if out=$(step4 2>&1); then record "4. build-scan" PASS "scan finished"
-else record "4. build-scan" FAIL "$(why "$out")"; fi
+if out=$(step4 2>&1); then record "4. build-scan" SUCESSO "varredura concluída"
+else record "4. build-scan" FALHA "$(why "$out")"; fi
 
-echo; echo "Results: $OUT"
+echo; echo "Resultados: $OUT"
 
 # --- Cleanup, only with confirmation -------------------------------------------------------
 cat <<MSG
 
-Test data created:
-  - build $B/$N (project $P)
+Dados de teste criados:
+  - build $B/$N (projeto $P)
   - $P-generic-dev-local/check/$N/, $P-generic-qa-local/check/$N/
   - $P-pypi-dev-local/check/$N/,    $P-pypi-qa-local/check/$N/
-  - Release Bundle $B 0.0.1-$N (if step 3 passed)
+  - Release Bundle $B 0.0.1-$N (se a etapa 3 passou)
 MSG
-read -r -p "Delete this test data now? [y/N] " del
-if [ "$del" = "y" ]; then
+if confirm "Deseja excluir esses dados de teste agora?"; then
   jf_require_flags "rt delete" --quiet
   jf_require_flags "rt build-discard" --max-builds --delete-artifacts --project
   for r in generic-dev generic-qa pypi-dev pypi-qa; do
@@ -171,5 +174,5 @@ if [ "$del" = "y" ]; then
   done
   jf rt build-discard $B --max-builds=0 --delete-artifacts=false --project="$P" || true
   jf release-bundle-delete-local $B "0.0.1-$N" --quiet --project="$P" || true
-  echo "Cleanup requested; check the platform UI."
+  echo "Exclusão solicitada. Confira o resultado na interface da plataforma."
 fi

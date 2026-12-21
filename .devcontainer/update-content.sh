@@ -5,7 +5,7 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-optional() { "$@" || echo "WARN: optional step failed: $*" >&2; }
+optional() { "$@" || echo "AVISO: falha na etapa opcional: $*" >&2; }
 
 # Keep the venv only if it already runs Python 3.13.
 if ! .venv/bin/python -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 13) else 1)' 2>/dev/null; then

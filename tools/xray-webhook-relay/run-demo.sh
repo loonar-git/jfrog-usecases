@@ -7,8 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 MODE="${1:-log}"
 CLOUDFLARED="cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254"
-: "${RELAY_SECRET:?export RELAY_SECRET (at least 24 characters, same value as TF_VAR_relay_secret)}"
-if [ "$MODE" = "dispatch" ]; then : "${GH_REPO:?export GH_REPO}" "${GH_TOKEN:?export GH_TOKEN}"; fi
+: "${RELAY_SECRET:?Exporte RELAY_SECRET com pelo menos 24 caracteres e o mesmo valor de TF_VAR_relay_secret.}"
+if [ "$MODE" = "dispatch" ]; then : "${GH_REPO:?Exporte GH_REPO.}" "${GH_TOKEN:?Exporte GH_TOKEN.}"; fi
 
 docker network create pyapp-relay > /dev/null 2>&1 || true
 docker build -t pyapp-xray-relay:local .
@@ -27,8 +27,8 @@ for _ in $(seq 30); do
   [ -n "$url" ] && break
   sleep 1
 done
-[ -n "${url:-}" ] || { echo "tunnel URL not found: docker logs pyapp-relay-tunnel" >&2; exit 1; }
-echo "Relay mode: $MODE"
+[ -n "${url:-}" ] || { echo "URL do túnel não encontrada. Execute: docker logs pyapp-relay-tunnel" >&2; exit 1; }
+echo "Modo do relay: $MODE"
 echo "relay_url = \"$url/xray\""
-echo "Captures (log mode): $PWD/captures — anonymize before using them in tests."
-echo "Stop: docker rm -f pyapp-xray-relay pyapp-relay-tunnel"
+echo "Capturas (modo log): $PWD/captures — anonimize os dados antes de usá-los nos testes."
+echo "Para encerrar, execute: docker rm -f pyapp-xray-relay pyapp-relay-tunnel"

@@ -14,13 +14,13 @@ on:
   workflow_dispatch:                         # manual QA and PROD; rollback is in deploy.yml
     inputs:
       build_name:
-        description: pyapp or pyapp-image-rebuild
+        description: Nome do build (pyapp ou pyapp-image-rebuild)
         required: true
         default: pyapp
         type: choice
         options: [pyapp, pyapp-image-rebuild]
       build_number:
-        description: Build number (pyapp-image-rebuild uses <run>-<app version>)
+        description: Número do build (pyapp-image-rebuild usa <execução>-<versão do app>)
         required: true
       alvo:
         required: true
@@ -53,7 +53,7 @@ jobs:
         with:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
           disable-auto-build-publish: "true"
-      - name: Xray gate and promotion
+      - name: Verificação do Xray e promoção
         id: promo
         env:
           B: ${{ inputs.build_name }}
@@ -72,7 +72,7 @@ jobs:
         with:
           cluster_name: pyapp-${{ inputs.alvo }}
       # Cluster access: kind inside the job (destination chosen for the demo)
-      - name: Deploy by digest and environment tests
+      - name: Implantação por digest e testes no ambiente
         env:
           JF_USER: ${{ steps.jf.outputs.oidc-user }}
           JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}

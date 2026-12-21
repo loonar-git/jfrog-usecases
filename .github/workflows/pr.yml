@@ -31,11 +31,11 @@ jobs:
         with:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
           disable-auto-build-publish: "true"
-      - name: Dependencies through <project>-pypi
+      - name: Dependências via <projeto>-pypi
         run: |
           jf pip-config --repo-resolve="${JFROG_CLI_BUILD_PROJECT}-pypi"
           jf pip install --require-hashes -r requirements-dev.lock
-      - name: Lint and tests
+      - name: Lint e testes
         run: |
           mkdir -p reports
           ruff check . && ruff format --check .
@@ -43,12 +43,12 @@ jobs:
           pip install --no-deps dist/*.whl
           pytest --junitxml=reports/junit.xml
           (cd tools/xray-webhook-relay && python -m pytest -q --no-cov -p no:cacheprovider tests)
-      - name: Locks in sync with pyproject.toml
+      - name: Verificação dos locks em relação ao pyproject.toml
         env:
           JF_USER: ${{ steps.jf.outputs.oidc-user }}
           JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
         run: ./ci/check-lock.sh
-      - name: Bandit, gitleaks and Hadolint
+      - name: Bandit, gitleaks e Hadolint
         run: |
           ./ci/install-scanners.sh "$RUNNER_TEMP/bin"
           status=0
@@ -60,12 +60,12 @@ jobs:
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.3
-      - name: Helm chart
+      - name: Chart Helm
         run: |
           D=sha256:0000000000000000000000000000000000000000000000000000000000000000
           helm lint --strict deploy/helm/pyapp --set image.repository=example.invalid/pyapp --set image.digest=$D
           helm template pyapp deploy/helm/pyapp --set image.repository=example.invalid/pyapp --set image.digest=$D > /dev/null
-      - name: SCA by Xray (jf audit)
+      - name: SCA com o Xray (jf audit)
         id: audit
         run: |
           # SARIF first, so it exists even when the gate below fails the step. GitHub refuses a
@@ -124,12 +124,12 @@ jobs:
           P=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           echo "APP_VERSION=$P" >> "$GITHUB_ENV"
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m build --wheel --no-isolation
-      - name: Candidate image
+      - name: Imagem candidata
         env:
           JF_USER: ${{ steps.jf.outputs.oidc-user }}
           JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
         run: ./ci/build-image.sh "pyapp:${APP_VERSION}-${IMAGE_REV}"
-      - name: Xray scan of the candidate image (fails the job if a policy blocks)
+      - name: Varredura da imagem candidata pelo Xray (o job falha se uma política bloquear a imagem)
         run: jf docker scan "pyapp:${APP_VERSION}-${IMAGE_REV}" --project="$JFROG_CLI_BUILD_PROJECT"
 
   frogbot:
@@ -150,6 +150,6 @@ jobs:
           JF_URL: ${{ vars.JF_URL }}
           JF_PROJECT_KEY: ${{ env.JFROG_CLI_BUILD_PROJECT }}
           JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Frogbot warning
+      - name: Aviso do Frogbot
         if: steps.frogbot.outcome == 'failure'
-        run: echo "::warning title=Frogbot::Frogbot failed. The trial refuses the upload of its results to ${JFROG_CLI_BUILD_PROJECT}-frogbot (403; Frogbot 3.7+ needs Xray Admin and Catalog Admin). The gates are jf audit and candidate-image."
+        run: echo "::warning title=Frogbot::O Frogbot falhou. O trial recusa o envio dos resultados para ${JFROG_CLI_BUILD_PROJECT}-frogbot (403; o Frogbot 3.7+ exige Xray Admin e Catalog Admin). As verificações obrigatórias são jf audit e candidate-image."
