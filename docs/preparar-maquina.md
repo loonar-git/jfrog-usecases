@@ -249,6 +249,8 @@ Se tudo respondeu como esperado, a máquina está pronta. Siga para o [docs/demo
 
 Em vez dos caminhos A e B e da seção C, você pode trabalhar num **GitHub Codespace**: um Ubuntu 24.04 na nuvem, aberto no navegador ou no VS Code, que já vem com as ferramentas deste guia. Você só precisa de uma conta do GitHub com Codespaces liberado. As credenciais continuam com você: o Codespace não traz login, `.env` nem segredo.
 
+**O Codespace já está aberto?** Vá direto aos [próximos passos manuais](#próximos-passos-manuais).
+
 ### O que já vem pronto
 
 O [.devcontainer/](../.devcontainer/devcontainer.json) monta o ambiente na criação:
@@ -262,6 +264,7 @@ O [.devcontainer/](../.devcontainer/devcontainer.json) monta o ambiente na cria�
 | `.venv`, app instalado e hook do pre-commit | `pip install --require-hashes -r requirements-dev.lock`, `pip install --no-deps --no-build-isolation .` e `pre-commit install`; o `.venv/bin` entra no início do `PATH` de todo terminal |
 | Providers do Terraform | `terraform init -backend=false`, sem alterar o `.terraform.lock.hcl` |
 | Extensões do VS Code | Python, Ruff, Terraform, GitHub Actions, YAML, ShellCheck, Hadolint, TOML, Kubernetes, Copilot e Copilot Chat |
+| Pré-visualização deste guia na seção correspondente à configuração do Codespace | Extensão local `.devcontainer/codespace-guide`, empacotada e instalada pelo `.devcontainer/post-attach.sh` |
 
 O Claude Code lê o `CLAUDE.md` e o `.claude/settings.json` do repositório, então as confirmações antes de comandos que mudam algo fora da pasta continuam valendo. O Copilot exige licença própria.
 
@@ -273,9 +276,28 @@ O Claude Code lê o `CLAUDE.md` e o `.claude/settings.json` do repositório, ent
 
 A extensão Auto-Open Workspace abre automaticamente o [jfrog-usecases.code-workspace](../jfrog-usecases.code-workspace) no VS Code. Se o Codespace já existia antes dessa configuração, execute **Codespaces: Rebuild Container** na paleta de comandos para aplicá-la.
 
+Sempre que você abre o Codespace no VS Code, este guia aparece na pré-visualização de Markdown. Sem `.env`, a prévia começa no início da seção do Codespaces. Depois, ela vai para o primeiro passo pendente: preencher o `.env`, entrar no GitHub, na JFrog ou no Docker. Quando a configuração está completa, a prévia abre em **[Rodar e editar o app](#rodar-e-editar-o-app)**. A extensão usa apenas informações locais, sem validar os logins pela rede.
+
+Para atualizar a posição sem reabrir o Codespace, use **pyapp: Abrir o guia do Codespace** na paleta de comandos. A configuração `pyappGuide.openOnStartup` aceita `codespaces` (padrão), `always` (também em Dev Containers locais) ou `never` (só pelo comando).
+
 O terminal abre na pasta do repositório, com o `.venv/bin` no início do `PATH`: `python`, `pytest`, `ruff`, `pyapp` e `pip-compile` funcionam sem ativar nada, mesmo que o prompt não mostre `(.venv)`.
 
+### Próximos passos manuais
+
+Ao criar o devcontainer, o [post-create.sh](../.devcontainer/post-create.sh) mostra estes oito passos no terminal. Eles ficam a seu cargo, conforme o [CLAUDE.md](../CLAUDE.md).
+
+1. **[Configure o `.env`](#preencha-o-env).** Se o arquivo ainda não existir, rode `cp config/env.example .env`. Preencha `JF_URL`, `JF_HOST`, `JFROG_CLI_BUILD_PROJECT`, `JF_OIDC_PROVIDER` e `GH_REPO`.
+2. **[Entre no GitHub](#entre-no-github).** Rode `unset GITHUB_TOKEN` em cada terminal novo: o token do Codespaces não permite enviar workflows nem criar repositórios. Para configurar o login e o Git, rode `gh auth login -h github.com -p https -w -s workflow && gh auth setup-git`.
+3. **[Entre na JFrog](#entre-na-jfrog).** Rode `jf login`. Sem navegador, carregue o `.env` e siga o exemplo abaixo para fornecer o token pela entrada padrão de `jf c add <id> --url="$JF_URL" --access-token-stdin --interactive=false`. Substitua `<id>` por um nome, como `trial`.
+4. **[Entre no Docker e confira o ambiente](#entre-no-docker-e-confira-tudo).** Rode `set -a; source .env; set +a; docker login "$JF_HOST"`.
+5. **Trabalhe no seu próprio repositório ou fork**, nunca em `loonar-git/jfrog-usecases`. Confira o `origin` antes de enviar alterações, como explica o [guia da demonstração](demo.md).
+6. **[Reinstale o app](#rodar-e-editar-o-app) depois de editar `src/`** com `.venv/bin/python -m pip install --no-deps --no-build-isolation .`.
+7. **[Proteja o estado do Terraform](#limites-e-cuidados) antes de excluir o Codespace.** Faça backup de `platform/terraform/terraform.tfstate` fora do Codespace ou, se for remover os recursos, confira o plano e execute `terraform destroy`.
+8. **Exclua o Codespace ao terminar.** Só pará-lo mantém as credenciais em `~/.config/gh`, `~/.jfrog` e `~/.docker/config.json`. Veja como [revogar os tokens e excluir o Codespace](#limites-e-cuidados).
+
 ### Preencha o `.env`
+
+Se o `.env` já existir, edite-o sem repetir o `cp`. Depois de salvar, carregue as variáveis no terminal.
 
 ```bash
 cp config/env.example .env        # preencha JF_URL, JF_HOST, JFROG_CLI_BUILD_PROJECT, JF_OIDC_PROVIDER e GH_REPO
@@ -306,9 +328,10 @@ jf login                       # informe a URL https://<servidor>.jfrog.io; abra
 jf rt ping                     # OK
 ```
 
-Se o login pelo navegador não concluir, use um token de acesso (gere-o como no [docs/preparacao.md](preparacao.md), seção 0.1, "Token de administrador próprio"), sem gravá-lo em arquivo nem no histórico:
+Se estiver sem navegador ou o login não concluir, use um token de acesso (gere-o como no [docs/preparacao.md](preparacao.md), seção 0.1, "Token de administrador próprio"), sem gravá-lo em arquivo nem no histórico:
 
 ```bash
+set -a; source .env; set +a
 read -rsp 'Token de acesso da JFrog: ' JF_TOKEN; echo
 printf '%s' "$JF_TOKEN" | jf c add trial --url="$JF_URL" --access-token-stdin --interactive=false
 unset JF_TOKEN
@@ -318,6 +341,7 @@ jf rt ping                     # OK
 ### Entre no Docker e confira tudo
 
 ```bash
+set -a; source .env; set +a
 docker login "$JF_HOST"                         # usuário da plataforma e token; só para as seções 1 e 4 do docs/demo.md
 docker buildx ls                                # o builder pyapp aparece na lista
 bash scripts/install-prerequisites.sh --check   # "Todos os pré-requisitos estão disponíveis."
@@ -339,7 +363,7 @@ pyapp                                           # API em http://localhost:8080: 
 Depois de editar o código em `src/`, reinstale o app: os testes usam a cópia instalada, e o `pip install -e .` falha com o lock com hashes.
 
 ```bash
-python -m pip install --no-deps --no-build-isolation .
+.venv/bin/python -m pip install --no-deps --no-build-isolation .
 ```
 
 ### Limites e cuidados
@@ -374,6 +398,7 @@ python -m pip install --no-deps --no-build-isolation .
 | No Codespace: `gh auth login` avisa que o `GITHUB_TOKEN` está em uso, ou `gh` e `git push` recusam com 403 | O `GITHUB_TOKEN` do Codespace só alcança o repositório de origem e vale antes do seu login | `unset GITHUB_TOKEN` no terminal, `gh auth login -h github.com -p https -w -s workflow` e `gh auth setup-git` |
 | No Codespace: `pytest`, `ruff` ou `pyapp` não encontrado, ou `ModuleNotFoundError: pyapp` | O `.venv` não foi criado (um passo da criação falhou), ou o app não foi reinstalado depois de editar `src/` | `bash .devcontainer/update-content.sh` recria o `.venv` e reinstala o app; depois de editar `src/`, basta `python -m pip install --no-deps --no-build-isolation .` |
 | No Codespace: aviso do Ruff "No Python environment extension is available" na primeira abertura | No primeiro boot, o VS Code instala as extensões em paralelo e o Ruff pode ser ativado antes da extensão Python. O aviso aparece só uma vez | Nada a fazer: o `devcontainer.json` fixa `ruff.path` em `.venv/bin/ruff`, a mesma versão do `requirements-dev.lock`. Para conferir, veja "Using 'path' setting: .../.venv/bin/ruff" na saída **Ruff** |
+| No Codespace: o guia não abriu sozinho ou abriu no passo errado | A abertura automática pode estar desativada ou a configuração local pode estar incompleta | Confira `pyappGuide.openOnStartup` e use **pyapp: Abrir o guia do Codespace**. A saída **pyapp guide** mostra o passo detectado (`next step`). Se o comando não existir, rode `bash .devcontainer/post-attach.sh` |
 | No Codespace: `Cannot connect to the Docker daemon` logo depois de abrir | O Docker-in-Docker ainda está subindo (a partida espera até 60 s) | Espere e rode `docker info`; se persistir, `bash .devcontainer/post-start.sh` |
 | O Codespace abre em "recovery mode" | Um passo obrigatório do `.devcontainer/` falhou, por exemplo a rede caiu durante o `install-prerequisites.sh` | Paleta de comandos → "Codespaces: View Creation Log", corrija a causa e rode "Codespaces: Rebuild Container" |
 | No Codespace: faltam `kind`, `kubectl`, `gitleaks` ou `hadolint` | Um instalador opcional falhou, e o relatório da criação avisou | `bash ci/install-scanners.sh ~/.local/bin` e `bash .devcontainer/install-k8s-tools.sh ~/.local/bin` |

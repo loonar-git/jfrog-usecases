@@ -130,7 +130,9 @@ Se preferir não instalar nada, abra o repositório num **GitHub Codespace**. O 
 
 Abra o Codespace no **seu** repositório ou fork, nunca em `loonar-git/jfrog-usecases`: a demonstração altera `main`, tags, variáveis e ambientes. Escolha a máquina de 4 núcleos e 16 GB.
 
-Tudo o que envolve credencial fica com você, de propósito: entrar no GitHub (`gh`) e na JFrog (`jf`), fazer `docker login` e preencher o `.env`. Nenhum token entra no `devcontainer.json`. Os comandos, os limites do Codespace e o cuidado com o estado do Terraform estão no [docs/preparar-maquina.md](docs/preparar-maquina.md), seção "Alternativa sem instalar nada: GitHub Codespaces".
+Ao abrir o Codespace, o VS Code mostra a pré-visualização do [guia de preparação](docs/preparar-maquina.md#alternativa-sem-instalar-nada-github-codespaces) no passo pendente ou, se a configuração já estiver completa, em [Rodar e editar o app](docs/preparar-maquina.md#rodar-e-editar-o-app).
+
+Tudo o que envolve credencial fica com você, de propósito: entrar no GitHub (`gh`) e na JFrog (`jf`), fazer `docker login` e preencher o `.env`. Nenhum token entra no `devcontainer.json`. O guia também explica os limites do Codespace e o cuidado com o estado do Terraform.
 
 ## Rodar o app na sua máquina
 

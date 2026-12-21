@@ -13,10 +13,10 @@
   "updateContentCommand": "bash .devcontainer/update-content.sh",
   "postCreateCommand": "bash .devcontainer/post-create.sh",
   "postStartCommand": "bash .devcontainer/post-start.sh",
+  "postAttachCommand": "bash .devcontainer/post-attach.sh",
   "forwardPorts": [8080],
   "portsAttributes": { "8080": { "label": "pyapp", "onAutoForward": "notify" } },
   "customizations": {
-    "codespaces": { "openFiles": ["docs/preparar-maquina.md"] },
     "vscode": {
       "extensions": [
         "zoma.vscode-auto-open-workspace",

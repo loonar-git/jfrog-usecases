@@ -1,0 +1,32 @@
+{
+  "name": "codespace-guide",
+  "displayName": "pyapp: guia do Codespace",
+  "description": "Abre a pré-visualização de docs/preparar-maquina.md no próximo passo da configuração ou em “Rodar e editar o app” se o Codespace já estiver pronto.",
+  "publisher": "pyapp-local",
+  "version": "0.2.1",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "vscode": "^1.90.0" },
+  "extensionKind": ["workspace"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      {
+        "command": "pyappGuide.open",
+        "title": "pyapp: Abrir o guia do Codespace"
+      }
+    ],
+    "configuration": {
+      "title": "pyapp: guia do Codespace",
+      "properties": {
+        "pyappGuide.openOnStartup": {
+          "type": "string",
+          "enum": ["codespaces", "always", "never"],
+          "default": "codespaces",
+          "markdownDescription": "Onde abrir o guia automaticamente: `codespaces` (só no GitHub Codespaces), `always` (também em Dev Containers locais) ou `never` (só pelo comando da paleta)."
+        }
+      }
+    }
+  }
+}
