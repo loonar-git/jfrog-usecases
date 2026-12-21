@@ -21,6 +21,7 @@
       "extensions": [
         "zoma.vscode-auto-open-workspace",
         "ms-python.python",
+        "ms-python.vscode-python-envs",
         "charliermarsh.ruff",
         "hashicorp.terraform",
         "github.vscode-github-actions",
@@ -41,6 +42,7 @@
         "python.testing.pytestEnabled": true,
         "python.testing.pytestArgs": ["--no-cov", "tests"],
         "ruff.importStrategy": "fromEnvironment",
+        "ruff.path": ["${containerWorkspaceFolder}/.venv/bin/ruff"],
         "[python]": {
           "editor.defaultFormatter": "charliermarsh.ruff",
           "editor.formatOnSave": true,
