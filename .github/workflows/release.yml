@@ -1,4 +1,4 @@
-name: pyapp                                  # becomes the build name in Artifactory
+name: pyapp                                  # vira o nome do build no Artifactory
 on:
   push:
     tags: ["v*"]
@@ -10,14 +10,14 @@ concurrency:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
-  JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # second exchange of jf_build_scan (ci/lib.sh)
-  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
+  JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # segunda troca do jf_build_scan (ci/lib.sh)
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # projeto JFrog deste fork
 jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write                        # OIDC with JFrog
+      id-token: write                        # OIDC com a JFrog
     outputs:
       build_number: ${{ steps.final.outputs.build_number }}
     steps:
@@ -31,7 +31,7 @@ jobs:
         uses: jfrog/setup-jfrog-cli@6675b0cafba62cbd35fa7ea400b8add57b450719 # v5.3.7
         with:
           oidc-provider-name: ${{ vars.JF_OIDC_PROVIDER }}
-          disable-auto-build-publish: "true"   # ci/finalize-build.sh publishes
+          disable-auto-build-publish: "true"   # quem publica é o ci/finalize-build.sh
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ vars.JF_HOST }}
@@ -57,7 +57,7 @@ jobs:
         env:
           JF_USER: ${{ steps.jf.outputs.oidc-user }}
           JF_TOKEN: ${{ steps.jf.outputs.oidc-token }}
-          BASE_DIGEST: ${{ vars.PYAPP_BASE_DIGEST }}   # empty: current digest of the base
+          BASE_DIGEST: ${{ vars.PYAPP_BASE_DIGEST }}   # vazio: digest atual da base
         run: |
           IMG="$JF_HOST/${JFROG_CLI_BUILD_PROJECT}-docker-dev-local/pyapp:${APP_VERSION}-${IMAGE_REV}"
           ./ci/build-image.sh "$IMG"
@@ -65,7 +65,7 @@ jobs:
       - name: Wheel, lock e relatórios somente após a aprovação da imagem pelo Xray
         run: |
           D="${JFROG_CLI_BUILD_PROJECT}-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
-          # --flat=false is the default: the local folder (dist/, reports/) would become part of the path
+          # --flat=false é o padrão: sem --flat, a pasta local (dist/, reports/) entraria no caminho
           jf rt upload "dist/*.whl" "${JFROG_CLI_BUILD_PROJECT}-pypi-dev-local/pyapp/${APP_VERSION}/" --flat
           jf rt upload requirements.lock "$D/"
           jf rt upload "reports/*" "$D/reports/" --flat

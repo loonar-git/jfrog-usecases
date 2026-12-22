@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# .devcontainer/post-start.sh — waits for dockerd and creates the buildx builder that ci/build-image.sh
-# needs (the registry cache requires the docker-container driver). Never fails: a missing builder
-# must not put the Codespace in recovery mode.
+# .devcontainer/post-start.sh — espera o dockerd e cria o builder do buildx que o ci/build-image.sh
+# precisa (o cache no registry exige o driver docker-container). Nunca falha: a falta do builder
+# não pode deixar o Codespace em modo de recuperação.
 set -uo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 

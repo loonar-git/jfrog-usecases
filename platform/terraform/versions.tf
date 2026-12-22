@@ -21,8 +21,8 @@ terraform {
   }
 }
 
-# Every provider reads JFROG_URL and JFROG_ACCESS_TOKEN from the environment.
-# State stays local and git-ignored because it may hold sensitive data.
+# Todos os providers leem JFROG_URL e JFROG_ACCESS_TOKEN do ambiente.
+# O state fica local e fora do Git porque pode guardar dados sensíveis.
 provider "artifactory" {}
 provider "project" {}
 provider "xray" {}

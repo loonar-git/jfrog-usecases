@@ -1,4 +1,4 @@
-// Select the first pending setup step or the app instructions using only local configuration.
+// Escolhe o primeiro passo pendente da configuração ou as instruções do app, só com a configuração local.
 "use strict";
 
 const fs = require("fs");
@@ -65,7 +65,7 @@ function dockerDone(env, home, host) {
   return Object.keys(config?.auths ?? {}).some((key) => normalize(key) === normalize(host));
 }
 
-// Returns { step, heading, missing }; step is start, env, github, jfrog, docker or done.
+// Retorna { step, heading, missing }; step é start, env, github, jfrog, docker ou done.
 function nextStep(root, env = process.env, home = os.homedir()) {
   const step = (id, missing = []) => ({ step: id, heading: HEADINGS[id], missing });
   const text = readText(path.join(root, ".env"));

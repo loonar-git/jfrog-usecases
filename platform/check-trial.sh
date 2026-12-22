@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# platform/check-trial.sh — tests on the trial what decides plan B (spec section 6).
-# WRITES TO THE TRIAL: build pyapp-check and path check/ of the DEV and QA repositories of the
-# project in JFROG_CLI_BUILD_PROJECT (default pyapp).
-# Needs: jf configured (jf login) with an admin or project-admin token, Terraform of phase 2
-# applied and the pyapp-rb signing key created in Keys Management.
-# Result: reports/check-trial-<timestamp>.md (git-ignored); copy it to docs/progresso.md.
-# Usage: platform/check-trial.sh          versions, known limitations, then the tests (asks first)
-#        platform/check-trial.sh --info   versions and known limitations only (read-only)
+# platform/check-trial.sh — testa no trial o que decide o plano B (seção 6 da especificação).
+# GRAVA NO TRIAL: build pyapp-check e caminho check/ dos repositórios DEV e QA do
+# projeto em JFROG_CLI_BUILD_PROJECT (padrão pyapp).
+# Precisa de: jf configurado (jf login) com token de admin ou project-admin, Terraform da fase 2
+# aplicado e a chave de assinatura pyapp-rb criada no Keys Management.
+# Resultado: reports/check-trial-<timestamp>.md (ignorado pelo Git); copie para docs/progresso.md.
+# Uso: platform/check-trial.sh            versões, limitações conhecidas e depois os testes (pergunta antes)
+#      platform/check-trial.sh --info     só versões e limitações conhecidas (só leitura)
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # shellcheck source=ci/lib.sh
@@ -25,15 +25,15 @@ case "${1:-}" in
   *) die "opção desconhecida: $1 (use --info para gerar o relatório sem alterar o trial)" ;;
 esac
 
-# --- 0. Platform found and known limitations (read-only) -----------------------------------
-# Versions come from the platform; the subscription name is not exposed by the API of a SaaS
-# instance (/api/system/licenses answers "Artifactory Online does not require license").
+# --- 0. Plataforma encontrada e limitações conhecidas (só leitura) -------------------------
+# As versões vêm da plataforma; a API de uma instância SaaS não expõe o nome da assinatura
+# (/api/system/licenses responde "Artifactory Online does not require license").
 rt_version=$(jf rt curl -s /api/system/version 2>/dev/null | jq -r '.version // "indisponível"' 2>/dev/null || echo indisponível)
 xr_version=$(jf xr curl -s /api/v1/system/version 2>/dev/null | jq -r '.xray_version // "indisponível"' 2>/dev/null || echo indisponível)
 evd_version=$(jf api /evidence/api/v1/system/version 2>/dev/null || echo indisponível)
 cli_version=$(jf --version 2>/dev/null | awk '{print $NF}')
-# Evidence already attached to the Release Bundles of the project (Xray creates a CycloneDX VEX
-# for each scanned Release Bundle v2, even when jf evd create is refused)
+# Evidências já presas aos Release Bundles do projeto (o Xray cria um VEX CycloneDX
+# para cada Release Bundle v2 escaneado, mesmo quando o jf evd create é recusado)
 q=$(jq -nc --arg r "$P-release-bundles-v2" '{query: "{ evidence { searchEvidence(where: {hasSubjectWith: {repositoryKey: \"\($r)\"}}, first: 100) { totalCount edges { node { predicateSlug createdBy } } } } }"}')
 evd_rb=$(jf api /onemodel/api/v1/graphql -X POST -H 'Content-Type: application/json' -d "$q" 2>/dev/null \
   | jq -r '.data.evidence.searchEvidence | "\(.totalCount) (\([.edges[].node | "\(.predicateSlug) por \(.createdBy | split("@")[0])"] | unique | join(", ")))"' 2>/dev/null || echo indisponível)
@@ -78,14 +78,14 @@ confirm "Deseja continuar?" || { echo "Operação cancelada."; exit 1; }
 
 printf '\n## Testes\n\n| Etapa | Resultado | Detalhes |\n| --- | --- | --- |\n' >> "$OUT"
 record() { printf '| %s | %s | %s |\n' "$1" "$2" "${3//|/\/}" >> "$OUT"; echo "[$2] $1: $3"; }
-# Useful error line: the API "message" when the output ends in a JSON error, else the last line
+# Linha útil do erro: o "message" da API quando a saída termina em erro JSON; senão, a última linha
 why() {
   local m
   m=$(grep -o '"message"[[:space:]]*:[[:space:]]*"[^"]*"' <<<"$1" | tail -1 | sed -E 's/^"message"[[:space:]]*:[[:space:]]*"//; s/"$//')
   if [ -n "$m" ]; then printf '%s' "$m"; else tail -1 <<<"$1"; fi
 }
 
-# --- 1. Evidence: create and verify ---------------------------------------------------------
+# --- 1. Evidência: criar e conferir --------------------------------------------------------
 step1() {
   jf_require_flags "evd create" --predicate --predicate-type --subject-repo-path --key || return 1
   jf_require_flags "evd verify" --subject-repo-path --public-keys || return 1
@@ -104,8 +104,8 @@ step1() {
 if out=$(step1 2>&1); then record "1. jf evd create e jf evd verify" SUCESSO "evidência criada e verificada"
 else record "1. jf evd create e jf evd verify" FALHA "$(why "$out") → adote o plano B (a publicação de evidências exige Enterprise+; só aparece o VEX do Xray nos Release Bundles)"; fi
 
-# --- 2. Promotion as ci/promote.sh does it: copy by build, then status -------------------
-# (build-promote --source-repo is refused by the trial: "Unable to find artifacts of build ...")
+# --- 2. Promoção como o ci/promote.sh faz: cópia por build e depois status ---------------
+# (o trial recusa build-promote --source-repo: "Unable to find artifacts of build ...")
 step2() {
   jf_require_flags "rt copy" --build --project --fail-no-op || return 1
   echo "generic $N" > "$tmp/check.txt"
@@ -138,7 +138,7 @@ PY
 if out=$(step2 2>&1); then record "2. Promoção (cópia por build e registro do status)" SUCESSO "cada cópia incluiu apenas os arquivos do respectivo repositório; status do build: QA"
 else record "2. Promoção (cópia por build e registro do status)" FALHA "$(why "$out") → ajuste ci/promote.sh"; fi
 
-# --- 3. Release Bundle v2 signed with pyapp-rb ---------------------------------------------
+# --- 3. Release Bundle v2 assinado com pyapp-rb --------------------------------------------
 step3() {
   jf_require_flags "release-bundle-create" --spec --signing-key --project || return 1
   printf '{"files":[{"build":"%s/%s","project":"%s"}]}\n' "$B" "$N" "$P" > "$tmp/rb-spec.json"
@@ -147,7 +147,7 @@ step3() {
 if out=$(step3 2>&1); then record "3. release-bundle-create" SUCESSO "Release Bundle $B 0.0.1-$N assinado com pyapp-rb"
 else record "3. release-bundle-create" FALHA "$(why "$out")"; fi
 
-# --- 4. Build scan -------------------------------------------------------------------------
+# --- 4. Scan do build ----------------------------------------------------------------------
 step4() {
   jf_require_flags "build-scan" --project --fail || return 1
   jf build-scan $B "$N" --project="$P" --fail=false
@@ -157,7 +157,7 @@ else record "4. build-scan" FALHA "$(why "$out")"; fi
 
 echo; echo "Resultados: $OUT"
 
-# --- Cleanup, only with confirmation -------------------------------------------------------
+# --- Limpeza, só com confirmação ----------------------------------------------------------
 cat <<MSG
 
 Dados de teste criados:

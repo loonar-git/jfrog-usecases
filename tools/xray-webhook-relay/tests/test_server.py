@@ -104,7 +104,7 @@ def test_dispatches_one_event_per_alert(relay):
             "cve": "CVE-2026-82049,CVE-2025-66418,CVE-2026-133949",
         },
     }
-    # Xray sent the same alert twice in the capture: the second is ignored
+    # O Xray enviou o mesmo alerta duas vezes na captura: o segundo é ignorado
     assert post(url, body) == 202
     time.sleep(0.2)
     assert len(opener.requests) == 1

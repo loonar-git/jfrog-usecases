@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# .devcontainer/on-create.sh — installs the toolchain once (it also runs in Codespaces prebuilds).
-# The essential install is fatal on purpose; the extra tools are best-effort, so a flaky download
-# does not put the Codespace in recovery mode.
+# .devcontainer/on-create.sh — instala as ferramentas uma vez (também roda nos prebuilds do Codespaces).
+# A instalação essencial interrompe o script de propósito se falhar. As ferramentas extras são opcionais:
+# assim, um download instável não deixa o Codespace em modo de recuperação.
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 optional() { "$@" || echo "AVISO: falha na etapa opcional: $*" >&2; }
 
-# DESIRED_VERSION pins Helm to the version the CI uses (azure/setup-helm, version v4.3.3).
+# DESIRED_VERSION fixa o Helm na versão que o CI usa (azure/setup-helm, versão v4.3.3).
 DESIRED_VERSION=v4.3.3 bash scripts/install-prerequisites.sh --no-hooks
 
 optional bash ci/install-scanners.sh "$HOME/.local/bin"

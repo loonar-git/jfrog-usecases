@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# .devcontainer/install-k8s-tools.sh <dir> — downloads kind and kubectl, pinned by version and SHA-256.
-# The versions are the defaults of helm/kind-action v1.15.2, which the CI uses to create its kind cluster.
+# .devcontainer/install-k8s-tools.sh <dir> — baixa o kind e o kubectl, fixados por versão e SHA-256.
+# As versões são as padrão da helm/kind-action v1.15.2, que o CI usa para criar o cluster kind.
 set -euo pipefail
 DIR="${1:?Uso: $0 <diretório>}"; mkdir -p "$DIR"
 KIND_VERSION=0.33.0

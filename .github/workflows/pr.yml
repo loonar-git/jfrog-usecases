@@ -10,18 +10,18 @@ concurrency:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
-  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # projeto JFrog deste fork
 jobs:
   checks:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write                        # OIDC with JFrog
-      security-events: write                 # SARIF of jf audit
+      id-token: write                        # OIDC com a JFrog
+      security-events: write                 # SARIF do jf audit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0                     # gitleaks scans the PR commits
+          fetch-depth: 0                     # o gitleaks varre os commits do PR
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -68,10 +68,10 @@ jobs:
       - name: SCA com o Xray (jf audit)
         id: audit
         run: |
-          # SARIF first, so it exists even when the gate below fails the step. GitHub refuses a
-          # SARIF with no runs (jf audit writes "runs": [] when there is nothing to report).
-          # --requirements-file: without it, jf audit resolves pyproject.toml (latest versions in the
-          # ranges) instead of the lock. The dev lock contains the runtime one and pins pip.
+          # SARIF primeiro, para existir mesmo quando o gate abaixo falha o passo. O GitHub recusa
+          # SARIF sem runs (o jf audit grava "runs": [] quando não há nada a relatar).
+          # --requirements-file: sem ele, o jf audit resolve o pyproject.toml (versões mais novas dentro das
+          # faixas) em vez do lock. O lock de dev contém o de execução e fixa o pip.
           jf audit --project="$JFROG_CLI_BUILD_PROJECT" --requirements-file=requirements-dev.lock --format=sarif > reports/jf-audit.sarif || true
           if jq -e '(.runs | length) > 0' reports/jf-audit.sarif > /dev/null 2>&1; then
             echo "sarif=yes" >> "$GITHUB_OUTPUT"
@@ -90,14 +90,14 @@ jobs:
           retention-days: 14
 
   candidate-image:
-    # Builds the PR image like the release, reads the BuildKit cache without exporting it and
-    # scans it with the project policies. Nothing is published: no push, no upload, no build info.
+    # Gera a imagem do PR como no release, lê o cache do BuildKit sem exportá-lo e
+    # a varre com as policies do projeto. Nada é publicado: sem push, sem upload, sem build info.
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write                        # OIDC with JFrog
+      id-token: write                        # OIDC com a JFrog
     env:
-      CACHE_EXPORT: "0"                      # the PR only reads the cache
+      CACHE_EXPORT: "0"                      # o PR só lê o cache
       IMAGE_REV: pr${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,10 +137,10 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      pull-requests: write                   # Frogbot comments on the PR
+      pull-requests: write                   # o Frogbot comenta no PR
       security-events: write
     steps:
-      # Does not block: the trial refuses the upload of the results (see the warning below)
+      # Não bloqueia: o trial recusa o upload dos resultados (veja o aviso abaixo)
       - id: frogbot
         continue-on-error: true
         uses: jfrog/frogbot@b521695f6cce0ffb639163db14cc498db9274b95 # v3.8.3

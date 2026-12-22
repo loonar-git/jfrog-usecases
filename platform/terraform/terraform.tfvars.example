@@ -1,10 +1,11 @@
-# Copy to terraform.tfvars (git-ignored) and adjust. Isolation in a shared instance: each
-# participant uses their own project_key and repository (docs/preparacao.md, section 0).
-project_key       = "pyapp"                 # your JFrog project: lowercase letters and digits, unique in the instance
-github_repository = "owner/jfrog-usecases" # your repository; OIDC accepts only its workflows
-# oidc_provider_name: empty (default) = github-<project_key>; use that value in JF_OIDC_PROVIDER
-# xray_block and prod_watch_active stay out of this file (default true): terraform.tfvars
-# overrides TF_VAR_*, so the switches of the demo preparation would be ignored
-cleanup_enabled = false # true only after the first apply (policies are created inactive)
-relay_url       = ""    # https://<tunnel host>/xray, when the relay is up
-# relay_secret: export TF_VAR_relay_secret=... in the shell, never in a file
+# Copie para terraform.tfvars (fora do Git) e ajuste. Isolamento numa instância compartilhada: cada
+# participante usa a própria project_key e o próprio repositório (docs/preparacao.md, seção 0).
+project_key       = "pyapp"                # seu projeto JFrog: letras minúsculas e dígitos, único na instância
+github_repository = "owner/jfrog-usecases" # seu repositório; o OIDC aceita só os workflows dele
+# oidc_provider_name: vazio (padrão) = github-<project_key>; use esse valor em JF_OIDC_PROVIDER (.env e GitHub)
+# Depois do apply, confira com: terraform -chdir=platform/terraform output -raw oidc_provider_name
+# xray_block e prod_watch_active ficam fora deste arquivo (padrão true): terraform.tfvars
+# tem precedência sobre TF_VAR_*, e as chaves da preparação da demo seriam ignoradas
+cleanup_enabled = false # true só depois do primeiro apply (as policies nascem inativas)
+relay_url       = ""    # https://<host do túnel>/xray, quando o relay estiver no ar
+# relay_secret: exporte TF_VAR_relay_secret=... no shell, nunca em arquivo

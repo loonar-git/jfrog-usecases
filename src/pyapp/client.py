@@ -1,4 +1,4 @@
-"""Simple HTTP client for an optional upstream service (PYAPP_UPSTREAM_URL)."""
+"""Cliente HTTP simples para um serviço upstream opcional (PYAPP_UPSTREAM_URL)."""
 
 import os
 
@@ -12,7 +12,7 @@ def upstream_url() -> str | None:
 
 
 def fetch_upstream_status(url: str | None = None, timeout: float = DEFAULT_TIMEOUT) -> str:
-    """Return "disabled", "ok" or "error:<reason>" for the upstream service."""
+    """Retorna "disabled", "ok" ou "error:<motivo>" para o serviço upstream."""
     target = url or upstream_url()
     if not target:
         return "disabled"

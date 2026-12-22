@@ -37,14 +37,14 @@ A chave tem de 2 a 32 caracteres: letras minúsculas e dígitos, começando por 
 | Arquivo ou lugar | Variável | Valor | Quando |
 | --- | --- | --- | --- |
 | `.env` (fora do Git) | `JFROG_CLI_BUILD_PROJECT` | `<chave>` | Agora |
-| `.env` | `JF_OIDC_PROVIDER` | `github-<chave>` | Agora |
+| `.env` | `JF_OIDC_PROVIDER` | `github-<chave>` (ou o valor de `oidc_provider_name`, se você o definir no `terraform.tfvars`) | Agora |
 | `.env` | `GH_REPO` | `<dono>/<repo>` | Agora |
 | `.env` | `JF_URL` e `JF_HOST` | Os da instância, iguais para todos | Agora |
 | `platform/terraform/terraform.tfvars` (fora do Git) | `project_key` | `"<chave>"` | Antes do `terraform plan` (seção 2) |
 | `platform/terraform/terraform.tfvars` | `github_repository` | `"<dono>/<repo>"` | Antes do `terraform plan` |
 | `-var relay_url=...` nos `apply` da seção 7 | `relay_url` | A URL do **seu** relay, nunca a de outro participante | Seção 7 |
 | Variável do seu repositório no GitHub | `PYAPP_PROJECT` | `<chave>` | Seção 5 |
-| Variável do seu repositório no GitHub | `JF_OIDC_PROVIDER` | `github-<chave>` | Seção 5 |
+| Variável do seu repositório no GitHub | `JF_OIDC_PROVIDER` | A saída `oidc_provider_name` do Terraform, igual ao `.env` | Seção 5, depois do `apply` |
 | Variável do seu repositório no GitHub | `PYAPP_CHART_VERSION` | A versão do chart que **você** publicou | Seção 5 |
 | Variável da organização ou do repositório | `JF_URL` e `JF_HOST` | Os da instância | Seção 5 |
 | Relay do webhook | `GH_REPO` e token fine-grained | O seu repositório, com o token restrito a ele | Seção 7 |
@@ -113,6 +113,7 @@ cp platform/terraform/terraform.tfvars.example platform/terraform/terraform.tfva
 terraform -chdir=platform/terraform init
 terraform -chdir=platform/terraform plan -out=tfplan
 terraform -chdir=platform/terraform apply tfplan              # pede confirmação
+terraform -chdir=platform/terraform output -raw oidc_provider_name   # só lê: deve ser igual a JF_OIDC_PROVIDER do .env
 ```
 
 Confira no `plan`, antes do `apply`:
@@ -159,9 +160,11 @@ Os mapeamentos em `platform/terraform/oidc.tf` casam `repository` e `job_workflo
 
 ## 5. GitHub: variáveis e ambientes
 
+Faça esta seção depois do `apply` da seção 2. O GitHub não cria nada de OIDC: ele só emite o token. Quem cria o provedor é o Terraform, do lado da JFrog. A variável `JF_OIDC_PROVIDER` diz aos workflows o nome desse provedor e precisa ser idêntica a ele. Por isso o valor vem da saída do Terraform, e não é digitado. Isso cobre também quem definiu `oidc_provider_name` no `terraform.tfvars`, caso em que o nome deixa de ser `github-<chave>`.
+
 ```bash
 gh variable set PYAPP_PROJECT --body "<chave>"                    # a sua chave: sem ela, os workflows usam pyapp
-gh variable set JF_OIDC_PROVIDER --body "github-<chave>"
+gh variable set JF_OIDC_PROVIDER --body "$(terraform -chdir=platform/terraform output -raw oidc_provider_name)"   # nome do provedor criado no apply
 gh variable set JF_URL --body "https://<servidor>.jfrog.io"      # dispensável se a organização já tem JF_URL
 gh variable set JF_HOST --body "<servidor>.jfrog.io"             # idem para JF_HOST
 gh variable set PYAPP_CHART_VERSION --body "<versão do Chart.yaml publicada>"
@@ -358,7 +361,7 @@ Conferência rápida das cenas antes da demo:
 ## 9. Checklist (spec §11)
 
 - [ ] Fork pronto, como pede o `docs/demo.md`: `gh repo set-default` apontando para ele, Actions ligado e agendados desligados.
-- [ ] Seção 0.1 feita: chave livre e gravada em `JFROG_CLI_BUILD_PROJECT`, `project_key` e `PYAPP_PROJECT`; `JF_OIDC_PROVIDER` = `github-<chave>`; `GH_REPO` e `github_repository` com o seu repositório.
+- [ ] Seção 0.1 feita: chave livre e gravada em `JFROG_CLI_BUILD_PROJECT`, `project_key` e `PYAPP_PROJECT`; `JF_OIDC_PROVIDER` (`.env` e GitHub) = saída `oidc_provider_name` do Terraform; `GH_REPO` e `github_repository` com o seu repositório.
 - [ ] `plan` sem nenhum recurso de outra chave; estado do Terraform só seu.
 - [ ] E-mail da conta do trial verificado e validade do trial conferida.
 - [ ] Terraform aplicado e passos da seção 3 feitos; Cleanup Policies ligadas.
@@ -396,7 +399,7 @@ Resultados da preparação completa feita em 14 e 15/12/2026, num trial Enterpri
 | --- | --- | --- |
 | O workflow tenta resolver ou publicar em `pyapp-*` e recebe 403 | Falta a variável `PYAPP_PROJECT` no seu repositório, e o workflow caiu na chave padrão `pyapp`. O token OIDC só tem papéis no seu projeto, por isso a JFrog recusa | `gh variable set PYAPP_PROJECT --body "<chave>"` (seção 0.1) e rode o workflow de novo |
 | `chave de projeto JFrog inválida` | Chave fora do formato: maiúscula, hífen, começa por dígito ou tem mais de 32 caracteres | Escolha outra chave e refaça a seção 0.1 |
-| A troca de token OIDC falha com provedor não encontrado, ou 401/403 logo no `setup-jfrog-cli` | `JF_OIDC_PROVIDER` diferente de `github-<chave>`, ou `github_repository` do Terraform diferente do seu repositório | Confira os dois valores da seção 0.1 e reaplique o Terraform se o `github_repository` mudou |
+| A troca de token OIDC falha com provedor não encontrado, ou 401/403 logo no `setup-jfrog-cli` | `JF_OIDC_PROVIDER` diferente do provedor criado pelo Terraform, variável definida antes do `apply`, ou `github_repository` do Terraform diferente do seu repositório | Compare `gh variable get JF_OIDC_PROVIDER` com `terraform -chdir=platform/terraform output -raw oidc_provider_name`; reaplique o Terraform se o `github_repository` mudou |
 | O `plan` quer criar `pyapp-*` ou destruir recursos de outra chave | `terraform.tfvars` sem `project_key`, ou estado de outra pessoa na pasta | Pare. Corrija o `project_key` ou use o seu próprio estado (seção 0.1) |
 | O apply religou o Fail Build da `${P}-security` | `xray_block` no `terraform.tfvars`, que vale mais que `TF_VAR_*` | Tire a variável do `terraform.tfvars` e use `-var` em todo apply (seção 8, passo 3) |
 | `pip-compile` diz "from versions: none" | Índice respondendo 401: `JF_USER` com o e-mail, ou `read -rs` colado junto com outras linhas | Use o nome de usuário da plataforma e digite o `read -rs JF_TOKEN` numa linha sozinha |

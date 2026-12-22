@@ -1,12 +1,12 @@
-# Naming: <project>-<technology>-<maturity>-<locator>.
-# Every repository is indexed by Xray (xray_index) and assigned to the project and to one environment.
+# Padrão de nomes: <project>-<technology>-<maturity>-<locator>.
+# O Xray indexa todos os repositórios (xray_index), e cada um fica ligado ao projeto e a um ambiente.
 
 locals {
   p      = var.project_key
   stages = ["dev", "qa", "prod"]
 }
 
-# --- Remotes: the only way in for public packages -------------------------------------------
+# --- Remotes: a única entrada de pacotes públicos -------------------------------------------
 
 resource "artifactory_remote_pypi_repository" "pypi" {
   key                  = "${local.p}-pypi-remote"
@@ -46,7 +46,7 @@ resource "artifactory_remote_docker_repository" "dockerhub" {
   depends_on                    = [project_environment.custom]
 }
 
-# --- Locals per stage ----------------------------------------------------------------------
+# --- Locals por estágio --------------------------------------------------------------------
 
 resource "artifactory_local_pypi_repository" "stage" {
   for_each             = { dev = "dev", qa = "qa", prod = "release" }
@@ -80,9 +80,9 @@ resource "artifactory_local_docker_v2_repository" "cache" {
   depends_on            = [project_environment.custom]
 }
 
-# Frogbot uploads each scan (CycloneDX) to <project>-frogbot and needs Deploy there. Created here
-# so the pipeline needs no admin to create it, and indexed: without it the scans fail
-# (docs: Frogbot V3, "JFrog Platform").
+# O Frogbot envia cada varredura (CycloneDX) para <project>-frogbot e precisa de Deploy nele. Criado aqui
+# para o pipeline não precisar de admin para criá-lo, e indexado: sem isso as varreduras falham
+# (documentação: Frogbot V3, "JFrog Platform").
 resource "artifactory_local_generic_repository" "frogbot" {
   key                  = "${local.p}-frogbot"
   description          = "Frogbot scan results (CycloneDX), uploaded by pr.yml and frogbot-scan.yml"
@@ -102,18 +102,18 @@ resource "artifactory_local_generic_repository" "stage" {
   depends_on           = [project_environment.custom]
 }
 
-# DEPS environment: read-only for every CI identity, so the deploy identity does not need to read DEV
+# Ambiente DEPS: só leitura para todas as identidades do CI, assim a identidade de deploy não precisa ler DEV
 resource "artifactory_local_helmoci_repository" "helm" {
   key                  = "${local.p}-helm-local"
   description          = "Helm chart (OCI), published by hand during preparation (ci/publish-chart.sh)"
   project_key          = project_project.pyapp.key
   project_environments = [local.env.deps]
-  # Not indexed: the chart has no dependencies for Xray to scan
+  # Não indexado: o chart não tem dependências para o Xray varrer
   xray_index = false
   depends_on = [project_environment.custom]
 }
 
-# --- Virtuals: single resolution address --------------------------------------------------
+# --- Virtuals: endereço único de resolução ------------------------------------------------
 
 resource "artifactory_virtual_pypi_repository" "pypi" {
   key                  = "${local.p}-pypi"

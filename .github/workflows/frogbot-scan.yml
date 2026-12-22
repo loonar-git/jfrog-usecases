@@ -1,23 +1,23 @@
 name: pyapp-frogbot-scan
 on:
   schedule:
-    - cron: "41 9 * * *"                     # daily, 06:41 in Sao Paulo (09:41 UTC)
+    - cron: "41 9 * * *"                     # todo dia, 06:41 em São Paulo (09:41 UTC)
   workflow_dispatch:
 permissions:
   contents: read
 env:
-  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # projeto JFrog deste fork
 jobs:
   scan-repository:
     runs-on: ubuntu-latest
     permissions:
-      contents: write                        # branch with the fixed lock
-      pull-requests: write                   # fix PR
+      contents: write                        # branch com o lock corrigido
+      pull-requests: write                   # PR de correção
       security-events: write
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Does not block: the trial refuses the upload of the results (see the warning below)
+      # Não bloqueia: o trial recusa o upload dos resultados (veja o aviso abaixo)
       - id: frogbot
         continue-on-error: true
         uses: jfrog/frogbot@b521695f6cce0ffb639163db14cc498db9274b95 # v3.8.3

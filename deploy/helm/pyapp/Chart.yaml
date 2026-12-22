@@ -2,7 +2,7 @@ apiVersion: v2
 name: pyapp
 description: pyapp, deployed by image digest
 type: application
-# Chart version, independent of the app version. Bump it for any chart change, publish with
-# ci/publish-chart.sh and set the GitHub variable PYAPP_CHART_VERSION to the same value.
-# The image comes only by digest (values image.repository and image.digest), so there is no appVersion.
+# Versão do chart, independente da versão do app. Suba a versão a cada mudança no chart, publique com
+# ci/publish-chart.sh e defina a variável do GitHub PYAPP_CHART_VERSION com o mesmo valor.
+# A imagem vem só por digest (values image.repository e image.digest), por isso não há appVersion.
 version: 1.0.0

@@ -1,17 +1,17 @@
-name: pyapp-image-rebuild                    # becomes the build name in Artifactory
+name: pyapp-image-rebuild                    # vira o nome do build no Artifactory
 on:
   schedule:
-    - cron: "17 9 * * 1"                     # Monday, 06:17 in Sao Paulo (09:17 UTC)
+    - cron: "17 9 * * 1"                     # segunda-feira, 06:17 em São Paulo (09:17 UTC)
   workflow_dispatch:
     inputs:
       upgrade_package:
         description: Pacote Python a atualizar. Deixe em branco para atualizar todos os pacotes dentro dos limites de versão.
         required: false
   repository_dispatch:
-    types: [xray-violation]                  # sent by tools/xray-webhook-relay
+    types: [xray-violation]                  # enviado por tools/xray-webhook-relay
   push:
     branches: [main]
-    paths: [requirements.lock]               # merge of a Frogbot fix PR
+    paths: [requirements.lock]               # merge de um PR de correção do Frogbot
 permissions:
   contents: read
 concurrency:
@@ -20,8 +20,8 @@ concurrency:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
-  JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # second exchange of jf_build_scan (ci/lib.sh)
-  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
+  JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # segunda troca do jf_build_scan (ci/lib.sh)
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # projeto JFrog deste fork
 jobs:
   versions:
     runs-on: ubuntu-latest
@@ -37,10 +37,10 @@ jobs:
     needs: versions
     runs-on: ubuntu-latest
     permissions:
-      contents: write                        # branch with the new lock
-      pull-requests: write                   # PR with the new lock
+      contents: write                        # branch com o lock novo
+      pull-requests: write                   # PR com o lock novo
       id-token: write
-      actions: write                         # triggers pyapp-promote for QA
+      actions: write                         # dispara o pyapp-promote para QA
     strategy:
       max-parallel: 1
       fail-fast: false
@@ -48,11 +48,11 @@ jobs:
         app_version: ${{ fromJSON(needs.versions.outputs.list) }}
     env:
       APP: ${{ matrix.app_version }}
-      JFROG_CLI_BUILD_NUMBER: ${{ github.run_number }}-${{ matrix.app_version }}   # one build per version
+      JFROG_CLI_BUILD_NUMBER: ${{ github.run_number }}-${{ matrix.app_version }}   # um build por versão
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0                     # main: current scripts and Dockerfile
+          fetch-depth: 0                     # main: scripts e Dockerfile atuais
       - name: Código e locks da versão
         run: |
           git checkout "v$APP" -- pyproject.toml requirements.lock requirements-dev.lock src tests

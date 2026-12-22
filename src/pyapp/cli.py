@@ -1,10 +1,10 @@
-"""Console script: runs the API with uvicorn."""
+"""Console script: roda a API com o uvicorn."""
 
 import os
 
 import uvicorn
 
-# Binding to all interfaces is intended: the app runs inside a container.
+# Escutar em todas as interfaces é proposital: o app roda dentro de um contêiner.
 DEFAULT_HOST = "0.0.0.0"  # nosec B104  # noqa: S104
 DEFAULT_PORT = 8080
 

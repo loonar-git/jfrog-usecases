@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ci/finalize-build.sh — closes the build info, scans the build and records the Release Bundle
-# Needs JFROG_CLI_BUILD_NAME, JFROG_CLI_BUILD_NUMBER, APP_VERSION and IMAGE_REV.
-# Run in a step WITHOUT credential variables: build-collect-env stores the environment in the build info.
+# ci/finalize-build.sh — fecha o build info, faz o scan do build e registra o Release Bundle
+# Precisa de JFROG_CLI_BUILD_NAME, JFROG_CLI_BUILD_NUMBER, APP_VERSION e IMAGE_REV.
+# Rode em um passo SEM variáveis de credencial: o build-collect-env grava o ambiente no build info.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
@@ -16,7 +16,7 @@ jf_require_flags "release-bundle-create" --spec --signing-key --project
 jf rt build-collect-env "$B" "$N"
 jf rt build-add-git "$B" "$N"
 jf rt build-publish "$B" "$N" --project="$P"
-jf_build_scan "$B" "$N"      # gate: stops here if the watch fails the build
+jf_build_scan "$B" "$N"      # gate: para aqui se o watch reprovar o build
 
 spec=$(mktemp); trap 'rm -f "$spec"' EXIT
 printf '{"files":[{"build":"%s/%s","project":"%s"}]}\n' "$B" "$N" "$P" > "$spec"

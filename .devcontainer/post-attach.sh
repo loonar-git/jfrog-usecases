@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# .devcontainer/post-attach.sh — packages and installs the local extension .devcontainer/codespace-guide,
-# which previews docs/preparar-maquina.md at the current Codespaces setup or app instructions.
-# It runs on attach because only then the VS Code server CLI exists (Codespaces: ~/.vscode-remote;
-# Dev Containers: ~/.vscode-server). Never fails: the guide is a convenience.
+# .devcontainer/post-attach.sh — empacota e instala a extensão local .devcontainer/codespace-guide,
+# que abre o preview de docs/preparar-maquina.md no passo atual da configuração do Codespaces
+# ou nas instruções do app. Roda no attach porque só então a CLI do servidor do VS Code existe
+# (Codespaces: ~/.vscode-remote; Dev Containers: ~/.vscode-server). Nunca falha: o guia é só uma ajuda.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 0
 
@@ -66,10 +66,10 @@ for data_dir in "$HOME/.vscode-remote" "$HOME/.vscode-server"; do
   done
   [ -n "$cli" ] || continue
   found=1
-  # The CLI otherwise defaults to ~/.vscode-server even when run from ~/.vscode-remote.
+  # Sem isso, a CLI usa ~/.vscode-server por padrão, mesmo quando roda a partir de ~/.vscode-remote.
   export VSCODE_AGENT_FOLDER="$data_dir"
 
-  # VS Code reformats package.json and adds __metadata during installation.
+  # O VS Code reformata o package.json e adiciona __metadata durante a instalação.
   installed="$data_dir/extensions/${extension/@/-}"
   if cmp -s "$src/extension.js" "$installed/extension.js" \
     && cmp -s "$src/progress.js" "$installed/progress.js" \

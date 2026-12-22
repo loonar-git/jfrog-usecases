@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# tools/xray-webhook-relay/run-demo.sh [log|dispatch] — runs the relay in a container and exposes it
-# through a temporary Cloudflare quick tunnel, only during the demo.
-# Reads RELAY_SECRET, GH_REPO and GH_TOKEN (dispatch) from the environment; never from a file in Git.
-# Prints the public URL: use it as relay_url (Terraform) with the path /xray.
+# tools/xray-webhook-relay/run-demo.sh [log|dispatch] — roda o relay num contêiner e o expõe
+# por um quick tunnel temporário da Cloudflare, só durante a demo.
+# Lê RELAY_SECRET, GH_REPO e GH_TOKEN (dispatch) do ambiente; nunca de arquivo no Git.
+# Imprime a URL pública: use-a como relay_url (Terraform) com o caminho /xray.
 set -euo pipefail
 cd "$(dirname "$0")"
 MODE="${1:-log}"
@@ -14,7 +14,7 @@ docker network create pyapp-relay > /dev/null 2>&1 || true
 docker build -t pyapp-xray-relay:local .
 mkdir -p captures
 docker rm -f pyapp-xray-relay pyapp-relay-tunnel > /dev/null 2>&1 || true
-# Variables passed by name: values do not appear in the command line
+# Variáveis passadas pelo nome: os valores não aparecem na linha de comando
 RELAY_MODE="$MODE" docker run -d --name pyapp-xray-relay --network pyapp-relay --user "$(id -u):$(id -g)" \
   -e RELAY_SECRET -e RELAY_MODE -e GH_REPO -e GH_TOKEN \
   -v "$PWD/captures:/captures" --read-only --tmpfs /tmp --cap-drop ALL \

@@ -1,10 +1,10 @@
-# Retention (spec section 9): Cleanup Policies only on the DEV repositories and on the BuildKit cache.
-# Never on QA, PROD or <project>-pypi-release-local: they keep the rollback versions.
-# Deleting a DEV copy does not break the rebuild, which numbers images across the three stages.
+# Retenção (seção 9 da especificação): Cleanup Policies só nos repositórios de DEV e no cache do BuildKit.
+# Nunca em QA, PROD ou <project>-pypi-release-local: eles guardam as versões de rollback.
+# Apagar uma cópia de DEV não quebra o rebuild, que numera as imagens considerando os três estágios.
 #
-# The provider allows time conditions OR keep_last_n_versions, never both, so the policies use
-# age only. The API creates every policy inactive: apply once with cleanup_enabled=false (default),
-# then turn the policies on with -var cleanup_enabled=true or in the UI (docs/preparacao.md).
+# O provider aceita condições de tempo OU keep_last_n_versions, nunca os dois; por isso as policies
+# usam só a idade. A API cria toda policy inativa: rode o apply uma vez com cleanup_enabled=false (padrão)
+# e depois ative as policies com -var cleanup_enabled=true ou pela UI (docs/preparacao.md).
 
 locals {
   cleanup_policies = {
@@ -20,15 +20,15 @@ resource "artifactory_package_cleanup_policy" "pyapp" {
   key             = "${var.project_key}-cleanup-${each.key}"
   description     = "Delete packages of ${each.value.repo} created more than ${each.value.days} days ago"
   project_key     = project_project.pyapp.key
-  cron_expression = "0 30 6 ? * SUN" # Sunday 06:30 (server time zone)
+  cron_expression = "0 30 6 ? * SUN" # domingo, 06:30 (fuso do servidor)
   enabled         = var.cleanup_enabled
-  skip_trashcan   = false # deleted items go to the Trash Can, if it is on
+  skip_trashcan   = false # itens apagados vão para a Trash Can, se ela estiver ativa
 
   search_criteria = {
     package_types          = [each.value.type]
     repos                  = [each.value.repo]
     included_packages      = ["**"]
-    included_projects      = [] # project-level policy (project_key): the provider requires it empty
+    included_projects      = [] # policy no nível do projeto (project_key): o provider exige a lista vazia
     created_before_in_days = each.value.days
   }
 }

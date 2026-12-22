@@ -1,6 +1,6 @@
 name: pyapp-promote
 on:
-  workflow_call:                             # called by the release for QA
+  workflow_call:                             # chamado pelo release para QA
     inputs:
       build_name:
         type: string
@@ -11,7 +11,7 @@ on:
       alvo:
         type: string
         required: true
-  workflow_dispatch:                         # manual QA and PROD; rollback is in deploy.yml
+  workflow_dispatch:                         # QA e PROD manuais; o rollback fica em deploy.yml
     inputs:
       build_name:
         description: Nome do build (pyapp ou pyapp-image-rebuild)
@@ -31,13 +31,13 @@ permissions:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
-  JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # second exchange of jf_build_scan (ci/lib.sh)
-  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
+  JF_OIDC_PROVIDER: ${{ vars.JF_OIDC_PROVIDER }}   # segunda troca do jf_build_scan (ci/lib.sh)
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # projeto JFrog deste fork
   CHART_VERSION: ${{ vars.PYAPP_CHART_VERSION }}
 jobs:
   promote:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.alvo }}          # prod asks for Release Manager approval
+    environment: ${{ inputs.alvo }}          # prod pede aprovação do Release Manager
     permissions:
       contents: read
       id-token: write
@@ -71,7 +71,7 @@ jobs:
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           cluster_name: pyapp-${{ inputs.alvo }}
-      # Cluster access: kind inside the job (destination chosen for the demo)
+      # Acesso ao cluster: kind dentro do job (destino escolhido para a demo)
       - name: Implantação por digest e testes no ambiente
         env:
           JF_USER: ${{ steps.jf.outputs.oidc-user }}

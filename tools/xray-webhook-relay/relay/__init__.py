@@ -1,1 +1,1 @@
-"""Xray webhook relay: turns an Xray violation into a GitHub repository_dispatch."""
+"""Relay do webhook do Xray: converte uma violação do Xray em um repository_dispatch do GitHub."""

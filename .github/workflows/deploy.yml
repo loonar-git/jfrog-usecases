@@ -1,4 +1,4 @@
-name: pyapp-deploy                           # manual deploy and rollback, without a new build
+name: pyapp-deploy                           # deploy manual e rollback, sem build novo
 on:
   workflow_dispatch:
     inputs:
@@ -14,15 +14,15 @@ permissions:
 env:
   JF_URL: ${{ vars.JF_URL }}
   JF_HOST: ${{ vars.JF_HOST }}
-  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # JFrog project of this fork
+  JFROG_CLI_BUILD_PROJECT: ${{ vars.PYAPP_PROJECT || 'pyapp' }}   # projeto JFrog deste fork
   CHART_VERSION: ${{ vars.PYAPP_CHART_VERSION }}
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.ambiente }}      # prod asks for approval also for a rollback
+    environment: ${{ inputs.ambiente }}      # prod pede aprovação também no rollback
     permissions:
       contents: read
-      id-token: write                        # OIDC with JFrog (deploy identity: reads QA and PROD)
+      id-token: write                        # OIDC com a JFrog (identidade de deploy: lê QA e PROD)
     concurrency:
       group: pyapp-deploy-${{ inputs.ambiente }}
       cancel-in-progress: false
@@ -43,7 +43,7 @@ jobs:
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.3
-      # Cluster access: kind inside the job (destination chosen for the demo)
+      # Acesso ao cluster: kind dentro do job (destino escolhido para a demo)
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           cluster_name: pyapp-${{ inputs.ambiente }}

@@ -1,5 +1,5 @@
-// The Markdown preview starts at the topmost line of the last text editor of the same file.
-// Reveal the target heading in a text editor before reopening the guide as a preview.
+// O preview do Markdown começa na primeira linha visível do último editor de texto do mesmo arquivo.
+// Mostra o título desejado num editor de texto antes de reabrir o guia como preview.
 "use strict";
 
 const vscode = require("vscode");
@@ -28,7 +28,7 @@ async function activate(context) {
   await openGuide();
 }
 
-// zoma.vscode-auto-open-workspace reloads a plain folder window into the single .code-workspace.
+// A zoma.vscode-auto-open-workspace recarrega uma janela de pasta simples no único .code-workspace.
 async function autoOpenWillReload() {
   if (vscode.workspace.workspaceFile) return false;
   if (!vscode.extensions.getExtension("zoma.vscode-auto-open-workspace")) return false;
@@ -50,10 +50,10 @@ async function openGuide() {
     while (line < doc.lineCount && !heading.test(doc.lineAt(line).text)) line++;
     if (line === doc.lineCount) throw new Error(`Missing guide heading for step: ${step}`);
 
-    // The markdown extension must be listening to scroll events before the text editor scrolls.
+    // A extensão de Markdown precisa ouvir os eventos de rolagem antes de o editor de texto rolar.
     await vscode.extensions.getExtension("vscode.markdown-language-features")?.activate();
 
-    // An open preview would only be focused, keeping its old position.
+    // Um preview já aberto só receberia o foco e manteria a posição antiga.
     await vscode.window.tabGroups.close(findPreviewTabs(uri));
     const hadTextTab = findTextTabs(uri).length > 0;
     const range = new vscode.Range(line, 0, line, 0);
@@ -73,8 +73,8 @@ async function openGuide() {
   }
 }
 
-// revealRange(AtTop) leaves room for sticky scroll, so the remaining lines are scrolled one by one
-// until the heading is the topmost line, which is what the preview uses as its start.
+// revealRange(AtTop) deixa espaço para o sticky scroll. Por isso, as linhas restantes rolam uma a uma
+// até o título ser a primeira linha visível, que é onde o preview começa.
 async function scrollToTop(editor, range) {
   const line = range.start.line;
   let changed = nextVisibleRanges(editor);
@@ -89,10 +89,10 @@ async function scrollToTop(editor, range) {
       by: "line",
       value: Math.abs(line - top),
     });
-    // No change means the end of the file was reached.
+    // Sem mudança, chegou ao fim do arquivo.
     if (!(await changed)) break;
   }
-  // Lets the markdown extension record the topmost line from the same event.
+  // Dá tempo para a extensão de Markdown registrar a primeira linha visível pelo mesmo evento.
   await new Promise((resolve) => setTimeout(resolve, 100));
   log.info(`text editor top line: ${(editor.visibleRanges[0]?.start.line ?? -1) + 1}`);
 }

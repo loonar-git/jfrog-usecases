@@ -1,10 +1,10 @@
-# Image by digest only: there is no tag field. Both values are required.
+# Imagem só por digest: não existe campo de tag. Os dois valores são obrigatórios.
 image:
   repository: ""   # <JF_HOST>/pyapp-docker-<stage>-local/pyapp
   digest: ""       # sha256:...
   pullPolicy: IfNotPresent
 
-# Secret created outside Git with a read token of the project
+# Secret criado fora do Git com um token de leitura do projeto
 imagePullSecrets: []
 
 replicaCount: 1

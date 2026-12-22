@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# ci/rebuild.sh <app version> — builds the next image of the version if any package changed
-# Runs with the code and locks of tag v<version> in the working tree and the scripts of main.
-# Needs JF_HOST, JF_USER and JF_TOKEN and docker login to JF_HOST.
-# UPGRADE_PACKAGE is optional (package named by the trigger).
-# Outputs (GITHUB_OUTPUT): published=true|false, lock_changed=true|false.
-# Note: with set -e, a failure inside "a && b" does not stop the script; steps use if or separate lines.
+# ci/rebuild.sh <app version> — gera a próxima imagem da versão se algum pacote mudou
+# Roda com o código e os locks da tag v<versão> na working tree e os scripts da main.
+# Precisa de JF_HOST, JF_USER, JF_TOKEN e docker login no JF_HOST.
+# UPGRADE_PACKAGE é opcional (pacote indicado pelo gatilho).
+# Saídas (GITHUB_OUTPUT): published=true|false, lock_changed=true|false.
+# Atenção: com set -e, uma falha dentro de "a && b" não para o script; os passos usam if ou linhas separadas.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
@@ -20,7 +20,7 @@ fi
 gh_output "published=false"
 gh_output "lock_changed=false"
 
-# 1. Latest image of this app version in any stage; the new one gets N+1
+# 1. Imagem mais recente desta versão do app em qualquer estágio; a nova recebe N+1
 revs() {
   local r
   for r in dev qa prod; do
@@ -35,13 +35,13 @@ export IMAGE_REV=$((N + 1))
 CAND="$REG/${P}-docker-dev-local/pyapp:${APP_VERSION}-${IMAGE_REV}"
 echo "Imagem de referência: $REF  Imagem candidata: $CAND"
 
-# 2. Same wheel as the release, from the release repository (no republication)
+# 2. O mesmo wheel do lançamento, vindo do repositório de release (sem publicar de novo)
 rm -rf dist && mkdir dist
 jf rt download "${P}-pypi-release-local/pyapp/${APP_VERSION}/*.whl" dist/ --flat
 compgen -G "dist/pyapp-${APP_VERSION}-py3-none-any.whl" > /dev/null \
   || die "wheel pyapp-${APP_VERSION} não encontrado em ${P}-pypi-release-local"
 
-# 3. Lock rebuilt through Artifactory, within the ranges of pyproject.toml
+# 3. Lock refeito pelo Artifactory, dentro das faixas do pyproject.toml
 before=$(sha256sum requirements.lock requirements-dev.lock)
 upg=(--upgrade)
 if [ -n "${UPGRADE_PACKAGE:-}" ]; then upg=(--upgrade-package "$UPGRADE_PACKAGE"); fi
@@ -51,7 +51,7 @@ compile_dev_lock requirements-dev.lock "${upg[@]}"
 lock_changed=false
 if [ "$(sha256sum requirements.lock requirements-dev.lock)" != "$before" ]; then
   lock_changed=true
-  # The lock changed: the app tests run against the new versions before the image
+  # O lock mudou: os testes do app rodam com as versões novas antes da imagem
   pip install -q --require-hashes -r requirements-dev.lock
   pip install -q --no-deps --force-reinstall dist/*.whl
   pytest -q
@@ -59,11 +59,11 @@ fi
 unset PIP_INDEX_URL
 gh_output "lock_changed=$lock_changed"
 
-# 4. Candidate with the current base and apt upgrade through the Debian remote
+# 4. Candidata com a base atual e apt upgrade pelo remote do Debian
 ./ci/build-image.sh "$CAND"
 
-# 5. Did any package change? Compares Debian, Python and libraries inside both images
-# The image has no pip: the Python list comes from importlib.metadata
+# 5. Algum pacote mudou? Compara Debian, Python e bibliotecas dentro das duas imagens
+# A imagem não tem pip: a lista do Python vem do importlib.metadata
 PY_LIST='import importlib.metadata as m, platform
 print("Python", platform.python_version())
 for d in m.distributions(): print(f"{d.name}=={d.version}")'
@@ -73,7 +73,7 @@ pacotes() {
     docker run --rm --entrypoint python "$1" -c "$PY_LIST"
   } | sort
 }
-# Lists and diff in the working tree (git-ignored), with the names of the spec (annex D)
+# Listas e diff na working tree (ignorados pelo Git), com os nomes da especificação (anexo D)
 docker pull -q "$REF" > /dev/null
 pacotes "$REF" > pacotes-ref.txt
 pacotes "$CAND" > pacotes-cand.txt
@@ -83,7 +83,7 @@ if diff pacotes-ref.txt pacotes-cand.txt > mudancas.txt; then
 fi
 cat mudancas.txt
 
-# 6. Smoke test: health and image version
+# 6. Teste de fumaça: health e versão da imagem
 docker run -d --name pyapp-smoke -p 8080:8080 "$CAND" > /dev/null
 trap 'docker rm -f pyapp-smoke > /dev/null 2>&1 || true' EXIT
 for _ in $(seq 30); do
@@ -93,13 +93,13 @@ done
 versao=$(curl -fsS http://127.0.0.1:8080/version)
 [[ "$versao" == *"\"image\":\"${APP_VERSION}-${IMAGE_REV}\""* ]] || die "versão inesperada: $versao"
 
-# 7. Policies, push and properties, as in the release; lock and changes to Generic
+# 7. Policies, push e propriedades, como no lançamento; lock e mudanças para o Generic
 ./ci/publish-image.sh "$CAND"
 D="${P}-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
 jf rt upload requirements.lock "$D/"
 jf rt upload mudancas.txt "$D/"
 
-# Passes the published version to the next workflow steps (finalize-build and promotion)
+# Passa a versão publicada aos próximos passos do workflow (finalize-build e promoção)
 gh_env "APP_VERSION=$APP_VERSION"
 gh_env "IMAGE_REV=$IMAGE_REV"
 gh_output "published=true"

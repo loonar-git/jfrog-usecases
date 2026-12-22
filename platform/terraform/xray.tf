@@ -1,8 +1,8 @@
-# Indexing, policies, watches and the rebuild webhook (spec sections 5 and 7).
+# Indexação, policies, watches e o webhook de rebuild (seções 5 e 7 da especificação).
 
-# Repository indexing comes from xray_index on each repository (repositories.tf). There is no
-# xray_binary_manager_repos here: its list is global and replaces the whole index list, so in an
-# instance shared by several projects each apply would unindex the repositories of the others.
+# A indexação vem do xray_index de cada repositório (repositories.tf). Não há
+# xray_binary_manager_repos aqui: a lista dele é global e substitui toda a lista de indexação. Numa
+# instância compartilhada por vários projetos, cada apply tiraria da indexação os repositórios dos outros.
 
 resource "xray_binary_manager_builds" "pyapp" {
   id             = "default"
@@ -16,7 +16,7 @@ resource "xray_binary_manager_release_bundles_v2" "pyapp" {
   indexed_release_bundle_v2 = ["pyapp"]
 }
 
-# --- Webhook to the relay (created only when relay_url is set) ----------------------------
+# --- Webhook para o relay (criado só quando relay_url está definido) ----------------------
 
 resource "xray_webhook" "relay" {
   count       = var.relay_url == "" ? 0 : 1
@@ -30,9 +30,9 @@ resource "xray_webhook" "relay" {
 
 locals {
   security_rules = {
-    # Builds, PR and release bundles: block when xray_block is on
+    # Builds, PR e Release Bundles: bloqueia quando xray_block está ligado
     gate = { name = "${local.p}-security", webhooks = [] }
-    # PROD repositories: never block downloads, only trigger the rebuild webhook
+    # Repositórios de PROD: nunca bloqueia downloads, só dispara o webhook de rebuild
     prod = { name = "${local.p}-security-prod", webhooks = xray_webhook.relay[*].name }
   }
 }
@@ -62,7 +62,7 @@ resource "xray_security_policy" "cve" {
       notify_watch_recipients            = false
       create_ticket_enabled              = false
       build_failure_grace_period_in_days = 0
-      # The provider rejects an empty set: null when there is no webhook (gate, or relay_url empty)
+      # O provider recusa um set vazio: null quando não há webhook (gate, ou relay_url vazio)
       webhooks = length(each.value.webhooks) > 0 ? each.value.webhooks : null
 
       block_download {
@@ -190,7 +190,7 @@ resource "xray_watch" "builds" {
   active      = true
   project_key = project_project.pyapp.key
 
-  # pyapp-check (platform/check-trial.sh) is indexed but stays out of the gate
+  # pyapp-check (platform/check-trial.sh) é indexado, mas fica fora do gate
   dynamic "watch_resource" {
     for_each = toset(["pyapp", "pyapp-image-rebuild"])
     content {
@@ -241,7 +241,7 @@ resource "xray_watch" "prod" {
     }
   }
 
-  # The watched repositories must exist and be indexed (xray_index) first
+  # Os repositórios vigiados precisam existir e estar indexados (xray_index) antes
   depends_on = [artifactory_local_docker_v2_repository.stage, artifactory_local_pypi_repository.stage]
 }
 
@@ -251,8 +251,8 @@ resource "xray_watch" "release_bundles" {
   active      = true
   project_key = project_project.pyapp.key
 
-  # All Release Bundles v2 of the project: a watch on the bundle "pyapp" by name is refused
-  # until the first release creates it
+  # Todos os Release Bundles v2 do projeto: um watch no bundle "pyapp" pelo nome é recusado
+  # até o primeiro release criá-lo
   watch_resource {
     type       = "all-releaseBundlesV2"
     bin_mgr_id = "default"

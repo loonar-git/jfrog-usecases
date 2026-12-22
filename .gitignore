@@ -1,4 +1,4 @@
-# Secrets and local configuration (never versioned)
+# Segredos e configuração local (nunca versionados)
 .env
 .env.*
 CLAUDE.local.md
@@ -9,7 +9,7 @@ CLAUDE.local.md
 *.p12
 *.pfx
 
-# Terraform: state may hold sensitive data; the provider lock file is versioned
+# Terraform: o state pode guardar dados sensíveis; o lock file do provider é versionado
 *.tfstate
 *.tfstate.*
 .terraform/
@@ -19,7 +19,7 @@ tfplan
 *.tfplan
 crash.log
 
-# Build artifacts and image build state
+# Artefatos de build e estado do build da imagem
 .base_digest
 sbom.cdx.json
 pacotes-*.txt
@@ -42,7 +42,7 @@ venv/
 coverage.xml
 htmlcov/
 
-# Tooling and editors
+# Ferramentas e editores
 .boostgraph/
 .idea/
 .vscode/

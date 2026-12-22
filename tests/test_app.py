@@ -32,6 +32,6 @@ def test_version_inside_image(monkeypatch):
 
 
 def test_app_version_is_package_version():
-    # Compared with pyproject.toml, not a literal: the demo moves the version (1.4.3, 1.5.0)
+    # Compara com o pyproject.toml, não com um valor fixo: a demo muda a versão (1.4.3, 1.5.0)
     pyproject = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
     assert __version__ == pyproject["project"]["version"]

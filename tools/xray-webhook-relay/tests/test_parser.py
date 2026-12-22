@@ -13,7 +13,7 @@ def only(payload, *cves):
 
 
 def test_real_payload_with_interpreter_findings_upgrades_everything():
-    # Interpreter (Cpp) and Generic findings: a Python package upgrade alone does not fix them
+    # Achados no interpretador (Cpp) e Generic: só atualizar um pacote Python não os corrige
     assert extract_event(REAL) == Event(
         ("1.4.3",), "", ("CVE-2026-82049", "CVE-2025-66418", "CVE-2026-133949")
     )
@@ -30,7 +30,7 @@ def test_real_payload_python_only_targets_the_package():
 
 
 def test_synthetic_payload_ignores_other_images():
-    # Debian finding: upgrade everything; the image "other" is not pyapp
+    # Achado no Debian: atualiza tudo; a imagem "other" não é do pyapp
     assert extract_event(SYNTHETIC) == Event(("1.4.2",), "", ("CVE-2099-00001", "CVE-2099-00002"))
 
 
@@ -72,6 +72,6 @@ def test_several_packages_versions_and_cve_limit():
     ]
     event = extract_event({"issues": issues})
     assert event.app_versions == ("2.0.0", "2.0.1")
-    assert event.package == ""  # more than one package
+    assert event.package == ""  # mais de um pacote
     assert len(event.cves) == MAX_CVES
     assert event.client_payload()["app_version"] == "2.0.0,2.0.1"

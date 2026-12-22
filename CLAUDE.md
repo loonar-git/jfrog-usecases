@@ -8,6 +8,7 @@ Projeto de demonstração da Plataforma JFrog no trial Enterprise X. O app Pytho
 ## Como trabalhar comigo
 
 - Converse e documente em português do Brasil. Código, nomes de arquivos, variáveis e logs ficam em inglês.
+- A documentação em Markdown e os comentários no código-fonte (scripts, Dockerfile, YAML, Terraform, Python e arquivos de configuração) são escritos em português do Brasil.
 - Trabalhe uma fase por vez (seção "Plano"). No fim da fase, rode as verificações, atualize `docs/progresso.md` (feito, decisões, pendências e resultados de testes no trial) e pare para eu revisar.
 - Peça minha confirmação antes de qualquer ação que mude algo fora desta pasta: `terraform apply`, comandos ou chamadas de API da JFrog que criam, alteram, promovem ou apagam algo, `git push`, criação de tag, disparo de workflow e criação de recurso na nuvem.
 - Antes de usar um comando da JFrog CLI pela primeira vez, rode `jf <comando> --help` e confira as flags. Não invente flags, nomes de recursos do Terraform nem versões de actions: confira na documentação oficial.

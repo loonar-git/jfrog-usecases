@@ -1,6 +1,6 @@
-# GitHub Actions without fixed secrets: OIDC integration plus one identity mapping per
-# workflow group, each one with the minimum project roles (spec section 3).
-# Check the claims of a real GitHub token before relying on the mappings (docs/preparacao.md).
+# GitHub Actions sem secrets fixos: integração OIDC mais um identity mapping por
+# grupo de workflows, cada um com o mínimo de roles do projeto (seção 3 da especificação).
+# Confira os claims de um token real do GitHub antes de confiar nos mappings (docs/preparacao.md).
 
 resource "platform_oidc_configuration" "github" {
   name          = coalesce(var.oidc_provider_name, "github-${var.project_key}")
@@ -12,17 +12,17 @@ resource "platform_oidc_configuration" "github" {
 
 locals {
   role_actions = {
-    # Resolution through remotes and virtuals, including the first download that fills the cache
+    # Resolução por remotes e virtuals, inclusive o primeiro download, que enche o cache
     ci-deps = { envs = [local.env.deps], actions = ["READ_REPOSITORY", "DEPLOY_CACHE_REPOSITORY"] }
-    # Read every stage, builds and bundles (jf audit and jf docker scan need no extra action).
-    # TRIGGER_SECURITY is an admin action: the platform refuses it in a CUSTOM role.
+    # Lê todos os estágios, builds e bundles (jf audit e jf docker scan não precisam de outra ação).
+    # TRIGGER_SECURITY é ação de admin: a plataforma a recusa numa role CUSTOM.
     ci-read = {
       envs    = [local.env.dev, local.env.qa, local.env.prod]
       actions = ["READ_REPOSITORY", "READ_BUILD", "READ_RELEASE_BUNDLE"]
     }
-    # jf build-scan (release, rebuild and promotion): the build info lives in pyapp-build-info (DEV)
+    # jf build-scan (release, rebuild e promoção): o build info fica em pyapp-build-info (DEV)
     ci-scan-build = { envs = [local.env.dev], actions = ["READ_BUILD", "MANAGE_XRAY_MD_BUILD"] }
-    # Publish in DEV: wheel, lock, reports, image, build info and Release Bundle
+    # Publica em DEV: wheel, lock, relatórios, imagem, build info e Release Bundle
     ci-publish = {
       envs = [local.env.dev]
       actions = [
@@ -31,26 +31,26 @@ locals {
         "READ_RELEASE_BUNDLE", "ANNOTATE_RELEASE_BUNDLE", "CREATE_RELEASE_BUNDLE",
       ]
     }
-    # BuildKit cache, read only: the PR candidate image uses it without exporting (CACHE_EXPORT=0)
+    # Cache do BuildKit, só leitura: a imagem candidata do PR usa o cache sem exportar (CACHE_EXPORT=0)
     ci-cache-read = { envs = [local.env.cache], actions = ["READ_REPOSITORY"] }
-    # Frogbot results repository only (pyapp-frogbot, environment FROGBOT)
+    # Só o repositório de resultados do Frogbot (pyapp-frogbot, ambiente FROGBOT)
     ci-frogbot = { envs = [local.env.frogbot], actions = ["READ_REPOSITORY", "ANNOTATE_REPOSITORY", "DEPLOY_CACHE_REPOSITORY"] }
-    # BuildKit cache: the only place where overwrite is allowed
+    # Cache do BuildKit: o único lugar que aceita sobrescrita
     ci-cache = {
       envs    = [local.env.cache]
       actions = ["READ_REPOSITORY", "DEPLOY_CACHE_REPOSITORY", "DELETE_OVERWRITE_REPOSITORY"]
     }
-    # Promotion: the only identity that writes to QA, PROD and <project>-pypi-release-local
-    # (docker-promote and jf rt copy of the build files; ci/promote.sh)
+    # Promoção: a única identidade que grava em QA, PROD e <project>-pypi-release-local
+    # (docker-promote e jf rt copy dos arquivos do build; ci/promote.sh)
     ci-promote = {
       envs    = [local.env.qa, local.env.prod]
       actions = ["READ_REPOSITORY", "ANNOTATE_REPOSITORY", "DEPLOY_CACHE_REPOSITORY"]
     }
-    # Manual deploy and rollback (deploy.yml): read images of QA and PROD; the chart is in DEPS
+    # Deploy manual e rollback (deploy.yml): lê imagens de QA e PROD; o chart fica em DEPS
     ci-deploy = { envs = [local.env.qa, local.env.prod], actions = ["READ_REPOSITORY"] }
   }
 
-  # workflow file => roles
+  # arquivo do workflow => roles
   identities = {
     reader = {
       workflows = ["pr.yml", "frogbot-scan.yml"]
@@ -70,7 +70,7 @@ locals {
     }
   }
 
-  # Workflows whose identity scans builds (jf build-scan): they also use the build_scan mapping
+  # Workflows cuja identidade varre builds (jf build-scan): também usam o mapping build_scan
   scan_workflows = sort(distinct(flatten([
     for id, cfg in local.identities : cfg.workflows if contains(cfg.roles, "ci-scan-build")
   ])))
@@ -99,9 +99,9 @@ resource "platform_oidc_identity_mapping" "workflow" {
   project_key   = project_project.pyapp.key
   priority      = index(keys(local.mappings), each.key) + 1
 
-  # job_workflow_ref names the workflow file that runs the job, also inside a reusable call.
-  # The ref varies (refs/heads/main, refs/tags/vX.Y.Z, refs/pull/N/merge): "*" does not cross "/"
-  # in the trial, "**" does (tested on 2026-12-14; "@*" was refused with 403 in the exchange).
+  # job_workflow_ref indica o arquivo do workflow que roda o job, inclusive numa chamada reutilizável.
+  # O ref muda (refs/heads/main, refs/tags/vX.Y.Z, refs/pull/N/merge): "*" não atravessa "/"
+  # no trial; "**" atravessa (testado em 14/12/2026; "@*" foi recusado com 403 na troca).
   claims_json = jsonencode({
     repository       = var.github_repository
     job_workflow_ref = "${var.github_repository}/.github/workflows/${each.value.workflow}@refs/**"
@@ -117,12 +117,12 @@ resource "platform_oidc_identity_mapping" "workflow" {
   depends_on = [project_role.ci]
 }
 
-# jf build-scan (POST /xray/api/v2/ci/build) and the build status (POST /api/build/promote)
-# need build permissions granted to a user or group: a token with only project roles gets 403
-# on both, even with MANAGE_XRAY_MD_BUILD and DEPLOY_BUILD (tested on 2026-12-15).
-# The group has no members. A project identity mapping cannot put a group in the token scope
-# ("Using project scope with admin managed scopes is not allowed"), so the group comes from a
-# second, global mapping, requested by name only for those calls (build_ops_token in ci/lib.sh).
+# jf build-scan (POST /xray/api/v2/ci/build) e o status do build (POST /api/build/promote)
+# exigem permissões de build dadas a um usuário ou grupo: um token só com roles do projeto recebe 403
+# nos dois, mesmo com MANAGE_XRAY_MD_BUILD e DEPLOY_BUILD (testado em 15/12/2026).
+# O grupo não tem membros. Um identity mapping de projeto não consegue pôr um grupo no escopo do token
+# ("Using project scope with admin managed scopes is not allowed"). Por isso o grupo vem de um
+# segundo mapping, global, pedido pelo nome só nessas chamadas (build_ops_token em ci/lib.sh).
 resource "platform_group" "ci_build_scan" {
   name             = "${var.project_key}-ci-build-scan"
   description      = "CI identities of ${var.project_key}: jf build-scan and build status (OIDC token scope only)"
@@ -143,9 +143,9 @@ resource "platform_permission" "ci_build_scan" {
   }
 }
 
-# Second exchange of the workflows that scan builds. Global, with the lowest priority: the
-# ordinary exchange (no mapping name) still lands on the project mappings above, whose priority
-# numbers are smaller; build_ops_token (ci/lib.sh) asks for this one with identity_mapping_name.
+# Segunda troca dos workflows que varrem builds. Global, com a menor prioridade: a
+# troca comum (sem nome de mapping) continua caindo nos mappings de projeto acima, cujos números
+# de prioridade são menores; build_ops_token (ci/lib.sh) pede este com identity_mapping_name.
 resource "platform_oidc_identity_mapping" "build_scan" {
   name          = "${var.project_key}-build-scan"
   description   = "build scan and status of ${join(", ", local.scan_workflows)} -> group ${platform_group.ci_build_scan.name}"

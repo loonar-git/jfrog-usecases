@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# ci/deploy.sh <qa|prod> <X.Y.Z-N> — deploys the image by digest and runs the environment tests.
-# With the previous tag, it rolls back: the image is still in the stage repository, nothing is rebuilt
-# or promoted again. Called by promote.yml (after the promotion) and deploy.yml (manual and rollback).
-# Needs JF_HOST, JF_USER, JF_TOKEN, CHART_VERSION (GitHub variable PYAPP_CHART_VERSION),
-# docker login to JF_HOST and kubectl pointing to the cluster.
-# Demo destination: kind created inside the job, so the cluster lives only during the job.
+# ci/deploy.sh <qa|prod> <X.Y.Z-N> — faz o deploy da imagem pelo digest e roda os testes do ambiente.
+# Com a tag anterior, volta a versão: a imagem continua no repositório do estágio e nada é refeito
+# nem promovido de novo. Chamado pelo promote.yml (após a promoção) e pelo deploy.yml (manual e rollback).
+# Precisa de JF_HOST, JF_USER, JF_TOKEN, CHART_VERSION (variável PYAPP_CHART_VERSION do GitHub),
+# docker login no JF_HOST e kubectl apontando para o cluster.
+# Destino da demo: kind criado dentro do job; o cluster só existe enquanto o job roda.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
@@ -18,7 +18,7 @@ require_env JF_HOST JF_USER JF_TOKEN CHART_VERSION
 NS="pyapp-$ALVO"
 REPO="$JF_HOST/${P}-docker-${ALVO}-local/pyapp"
 
-# Only what is in the stage repository, and always by digest; the deploy never uses the tag
+# Só o que está no repositório do estágio, e sempre pelo digest; o deploy nunca usa a tag
 DIGEST=$(docker buildx imagetools inspect "$REPO:$TAG" | awk '/^Digest:/ && !f {print $2; f=1}')
 [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || die "digest não encontrado para $REPO:$TAG"
 echo "Implantando $REPO@$DIGEST ($TAG)"
@@ -27,7 +27,7 @@ tmp=$(mktemp -d)
 cleanup() { rm -rf "$tmp"; [ -z "${PF:-}" ] || kill "$PF" 2>/dev/null || true; helm registry logout "$JF_HOST" > /dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-# Pull secret built in a temporary file, never on the command line
+# Pull secret montado em arquivo temporário, nunca na linha de comando
 kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f -
 (
   umask 077
@@ -43,7 +43,7 @@ helm upgrade --install pyapp "oci://${JF_HOST}/${P}-helm-local/pyapp" --version 
   --set image.repository="$REPO" --set image.digest="$DIGEST" \
   --set "imagePullSecrets[0].name=jfrog-pull"
 
-# Environment tests: health and image version through the Service
+# Testes do ambiente: health e versão da imagem pelo Service
 kubectl -n "$NS" port-forward svc/pyapp 18080:80 > /dev/null 2>&1 & PF=$!
 for _ in $(seq 30); do curl -fs -o /dev/null http://127.0.0.1:18080/health && break; sleep 1; done
 curl -fsS http://127.0.0.1:18080/health

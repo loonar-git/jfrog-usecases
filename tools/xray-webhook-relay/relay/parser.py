@@ -1,9 +1,9 @@
-"""Turns an Xray webhook payload into one rebuild request.
+"""Converte um payload do webhook do Xray em um pedido de rebuild.
 
-The structure (issues -> impacted_artifacts -> infected_files) was checked against a real
-payload captured with RELAY_MODE=log on 15/12/2026 (tests/fixtures/xray-violation.real.json).
-One alert lists every issue of the watch (21 in the capture), and the rebuild workflow
-rebuilds every supported version on each dispatch, so one payload gives one dispatch.
+A estrutura (issues -> impacted_artifacts -> infected_files) foi conferida com um payload real,
+capturado com RELAY_MODE=log em 15/12/2026 (tests/fixtures/xray-violation.real.json).
+Um alerta lista todos os issues do watch (21 na captura), e o workflow de rebuild refaz
+todas as versões suportadas a cada dispatch. Por isso, um payload gera um único dispatch.
 """
 
 import re
@@ -18,8 +18,8 @@ MAX_CVES = 5
 @dataclass(frozen=True)
 class Event:
     app_versions: tuple[str, ...]
-    # Python package to upgrade. "" upgrades everything: more than one package, or any
-    # finding outside Python libraries (Debian, the interpreter, unknown)
+    # Pacote Python a atualizar. "" atualiza tudo: mais de um pacote ou qualquer
+    # achado fora das bibliotecas Python (Debian, o interpretador, desconhecido)
     package: str
     cves: tuple[str, ...]
 
@@ -42,7 +42,7 @@ def _app_version(artifact: dict) -> str | None:
 
 
 def _python_package(infected: dict) -> str:
-    """Name of a PyPI package; "" when the file is not a valid PyPI package."""
+    """Nome de um pacote PyPI; "" quando o arquivo não é um pacote PyPI válido."""
     if str(infected.get("pkg_type", "")).lower() != "pypi":
         return ""
     raw = infected.get("display_name") or ""
@@ -60,10 +60,10 @@ def _cve(issue: dict) -> str:
 
 
 def extract_event(payload: dict) -> Event | None:
-    """One event for the pyapp images in the payload; None when there is none."""
+    """Um evento para as imagens do pyapp no payload; None quando não há nenhuma."""
     versions: set[str] = set()
     packages: set[str] = set()
-    other = False  # a finding that a Python package upgrade alone does not fix
+    other = False  # achado que só atualizar um pacote Python não corrige
     cves: list[str] = []
     issues = payload.get("issues") if isinstance(payload, dict) else None
     for issue in issues if isinstance(issues, list) else []:

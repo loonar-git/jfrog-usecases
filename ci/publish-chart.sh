@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# ci/publish-chart.sh — packages deploy/helm/pyapp and pushes it to <project>-helm-local.
-# Run by hand during preparation (docs/preparacao.md, section 5); the CI does not publish the chart.
-# The chart version is the "version" of Chart.yaml and does not follow the app version.
-# After publishing, set the GitHub variable PYAPP_CHART_VERSION to that version.
-# Needs JF_HOST, JF_USER and JF_TOKEN (token of whoever publishes, only in the shell).
+# ci/publish-chart.sh — empacota deploy/helm/pyapp e faz push para <project>-helm-local.
+# Rode à mão na preparação (docs/preparacao.md, seção 5); o CI não publica o chart.
+# A versão do chart é o "version" do Chart.yaml e não acompanha a versão do app.
+# Depois de publicar, defina a variável PYAPP_CHART_VERSION do GitHub com essa versão.
+# Precisa de JF_HOST, JF_USER e JF_TOKEN (token de quem publica, só no shell).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
@@ -17,7 +17,7 @@ REF="oci://${JF_HOST}/${P}-helm-local/pyapp"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"; helm registry logout "$JF_HOST" > /dev/null 2>&1 || true' EXIT
 printf '%s' "$JF_TOKEN" | helm registry login "$JF_HOST" --username "$JF_USER" --password-stdin
 
-# A published version is never overwritten: bump version in Chart.yaml for any change
+# Uma versão publicada nunca é sobrescrita: suba o version do Chart.yaml a cada mudança
 if helm show chart "$REF" --version "$VERSION" > /dev/null 2>&1; then
   die "o chart pyapp $VERSION já está em ${P}-helm-local. Incremente a versão em $CHART/Chart.yaml."
 fi

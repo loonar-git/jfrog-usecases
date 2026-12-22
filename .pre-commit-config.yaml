@@ -1,4 +1,4 @@
-# Hooks pinned by commit SHA; the tag is in the comment. Update with:
+# Hooks fixados pelo SHA do commit; a tag fica no comentário. Atualize com:
 #   pre-commit autoupdate --freeze
 default_install_hook_types: [pre-commit]
 repos:
@@ -24,7 +24,7 @@ repos:
     rev: 745eface02aef23e168a8afb6b5737818efbea95  # frozen: v0.11.0.1
     hooks:
       - id: shellcheck
-        args: [--external-sources]   # follows ci/lib.sh even when only one script is staged
+        args: [--external-sources]   # segue o ci/lib.sh mesmo quando só um script está no stage
 
   - repo: https://github.com/AleksaC/hadolint-py
     rev: 8a53051b5623bd74fe751b7865ed9407f4d59911  # frozen: v2.16.1

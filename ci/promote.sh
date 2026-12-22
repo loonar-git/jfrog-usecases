@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# ci/promote.sh <build> <number> <qa|prod> — Xray gate and promotion repository by repository
-# Returns the promoted image tag (X.Y.Z-N): output "tag" in GitHub Actions, for ci/deploy.sh.
+# ci/promote.sh <build> <number> <qa|prod> — gate do Xray e promoção repositório a repositório
+# Devolve a tag da imagem promovida (X.Y.Z-N): saída "tag" no GitHub Actions, para o ci/deploy.sh.
 #
-# The trial refuses build promotion with a source repository ("Unable to find artifacts of build
-# ... from <project>-build-info repo", platform/check-trial.sh step 2), and a promotion without it would
-# copy every artifact of the build into a single target repository. So the promotion is split:
-#   1. image: jf rt docker-promote of the tag, from the stage repository to the next one (copy);
-#   2. lock, reports, SBOM and wheel: jf rt cp filtered by the build, one repository pair at a time;
-#   3. build status (QA or PROD): build promotion without a target repository, which only records
-#      the status in the promotion history.
-# Copy keeps the properties (build.name, build.number), so the next promotion finds the same files.
+# O trial recusa a promoção de build com repositório de origem ("Unable to find artifacts of build
+# ... from <project>-build-info repo", platform/check-trial.sh etapa 2), e uma promoção sem ele
+# copiaria todos os artefatos do build para um único repositório de destino. Por isso a promoção é dividida:
+#   1. imagem: jf rt docker-promote da tag, do repositório do estágio para o seguinte (cópia);
+#   2. lock, relatórios, SBOM e wheel: jf rt cp filtrado pelo build, um par de repositórios por vez;
+#   3. status do build (QA ou PROD): promoção de build sem repositório de destino, que só registra
+#      o status no histórico de promoção.
+# A cópia mantém as propriedades (build.name, build.number), então a próxima promoção acha os mesmos arquivos.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
@@ -27,16 +27,16 @@ jf_require_flags "rt docker-promote" --source-tag --target-tag --copy
 jf_require_flags "rt copy" --build --project --fail-no-op
 jf_require_flags "rt search" --build --project
 
-jf_build_scan "$B" "$N"      # gate: stops here if the watch fails the build
+jf_build_scan "$B" "$N"      # gate: para aqui se o watch reprovar o build
 
-# Image tag of the build: the DEV copy is never moved, so it always carries the build properties
+# Tag da imagem do build: a cópia em DEV nunca é movida, então sempre traz as propriedades do build
 TAG=$(jf rt search --build="$B/$N" --project="$P" "${P}-docker-dev-local/pyapp/*/manifest.json" \
   | jq -r '.[].path' | sed -E 's|^[^/]+/pyapp/([^/]+)/manifest\.json$|\1|' | sort -u)
 [ "$(wc -l <<<"$TAG")" -eq 1 ] && [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] \
   || die "esperava uma única imagem em ${P}-docker-dev-local para $B/$N, mas encontrei: $TAG"
 
-# 1. Image: the same digest, copied tag by tag (the tag is never reused, so nothing is overwritten)
-# Already there (a rerun after a later step failed): Strict Tag Overwrite would refuse the copy
+# 1. Imagem: o mesmo digest, copiado tag a tag (a tag nunca é reaproveitada, então nada é sobrescrito)
+# Já está lá (nova execução após falha num passo seguinte): o Strict Tag Overwrite recusaria a cópia
 if [ "$(jf rt search "${P}-docker-${PARA}-local/pyapp/${TAG}/manifest.json" | jq length)" -eq 1 ]; then
   echo "pyapp:$TAG já está em ${P}-docker-${PARA}-local"
 else
@@ -44,13 +44,13 @@ else
     --source-tag="$TAG" --target-tag="$TAG" --copy
 fi
 
-# 2. Files of the build, each repository pair on its own (placeholders keep the full path).
-# The rebuild build has no wheel: PyPI is copied only if the build has an artifact there.
+# 2. Arquivos do build, cada par de repositórios por vez (os placeholders mantêm o caminho completo).
+# O build de rebuild não tem wheel: o PyPI só é copiado se o build tiver artefato lá.
 pares=("${P}-generic-${DE}-local:${P}-generic-${PARA}-local")
 if [ "$(jf rt search --build="$B/$N" --project="$P" "${PYPI_DE}/" | jq length)" -gt 0 ]; then
   pares+=("${PYPI_DE}:${PYPI_PARA}")
 fi
-# A rerun skips a pair already copied: overwriting needs DELETE_OVERWRITE, which ci-promote lacks.
+# Uma nova execução pula o par já copiado: sobrescrever exige DELETE_OVERWRITE, que o ci-promote não tem.
 for par in "${pares[@]}"; do
   de=$(jf rt search --build="$B/$N" --project="$P" "${par%%:*}/" | jq length)
   para=$(jf rt search --build="$B/$N" --project="$P" "${par#*:}/" | jq length)
@@ -61,11 +61,11 @@ for par in "${pares[@]}"; do
   jf rt copy "${par%%:*}/(*)" "${par#*:}/{1}" --build="$B/$N" --project="$P" --fail-no-op
 done
 
-# 3. Build status (QA or PROD) in the promotion history
+# 3. Status do build (QA ou PROD) no histórico de promoção
 jf_build_status "$B" "$N" "$STATUS" "pyapp:$TAG para $PARA" \
   || die "não foi possível registrar o status $STATUS no build $B/$N"
 
-# The image must now be in the target stage
+# Agora a imagem precisa estar no estágio de destino
 [ "$(jf rt search "${P}-docker-${PARA}-local/pyapp/${TAG}/manifest.json" | jq length)" -eq 1 ] \
   || die "imagem pyapp:$TAG não encontrada em ${P}-docker-${PARA}-local após a promoção"
 gh_output "tag=$TAG"

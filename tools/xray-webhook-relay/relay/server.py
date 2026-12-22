@@ -1,13 +1,14 @@
-"""HTTP server: POST /xray. Logs only data without credentials. Keeps the last alert ids in
-memory: Xray may send the same alert more than once (twice in the capture of 15/12/2026).
+"""Servidor HTTP: POST /xray. Registra no log só dados sem credenciais. Guarda em memória os ids
+dos últimos alertas: o Xray pode enviar o mesmo alerta mais de uma vez (duas vezes na captura
+de 15/12/2026).
 
-Environment:
-  RELAY_SECRET   shared secret expected in the X-Relay-Secret header (required)
-  RELAY_MODE     "dispatch" (default) or "log" (saves the payload to RELAY_CAPTURE_DIR,
-                 without dispatch)
-  GH_REPO        owner/name of the GitHub repository (dispatch mode)
-  GH_TOKEN       fine-grained token, Contents: write on GH_REPO only (dispatch mode)
-  RELAY_PORT     listening port (default 8080)
+Variáveis de ambiente:
+  RELAY_SECRET   segredo compartilhado esperado no cabeçalho X-Relay-Secret (obrigatório)
+  RELAY_MODE     "dispatch" (padrão) ou "log" (grava o payload em RELAY_CAPTURE_DIR,
+                 sem dispatch)
+  GH_REPO        owner/nome do repositório no GitHub (modo dispatch)
+  GH_TOKEN       token fine-grained, com Contents: write só no GH_REPO (modo dispatch)
+  RELAY_PORT     porta de escuta (padrão 8080)
 """
 
 import hmac
@@ -51,7 +52,7 @@ class Config:
 
 def dispatch(config: Config, payload: dict[str, str], opener=urllib.request.urlopen) -> int:
     body = json.dumps({"event_type": "xray-violation", "client_payload": payload}).encode()
-    request = urllib.request.Request(  # noqa: S310 - fixed https URL
+    request = urllib.request.Request(  # noqa: S310 - URL https fixa
         f"{GITHUB_API}/repos/{config.repo}/dispatches",
         data=body,
         method="POST",
@@ -67,7 +68,7 @@ def dispatch(config: Config, payload: dict[str, str], opener=urllib.request.urlo
 
 
 def process(config: Config, raw: bytes, opener=urllib.request.urlopen) -> None:
-    """Runs after the 202 answer: capture or dispatch."""
+    """Roda depois da resposta 202: captura ou dispatch."""
     if config.mode == "log":
         config.capture_dir.mkdir(parents=True, exist_ok=True)
         target = config.capture_dir / f"xray-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}.json"
@@ -93,7 +94,7 @@ def process(config: Config, raw: bytes, opener=urllib.request.urlopen) -> None:
     try:
         status = dispatch(config, event.client_payload(), opener)
         log.info("dispatched %s -> HTTP %s", event.client_payload(), status)
-    except Exception as exc:  # noqa: BLE001 - log, never echo the token
+    except Exception as exc:  # noqa: BLE001 - registra no log, sem nunca mostrar o token
         log.error("dispatch failed for %s: %s", event.client_payload(), type(exc).__name__)
 
 
@@ -101,7 +102,7 @@ def make_handler(config: Config, opener=urllib.request.urlopen):
     class Handler(BaseHTTPRequestHandler):
         server_version = "xray-relay"
 
-        def log_message(self, fmt, *args):  # access log without headers
+        def log_message(self, fmt, *args):  # log de acesso sem cabeçalhos
             log.info("%s %s", self.address_string(), fmt % args)
 
         def _reply(self, status: int) -> None:

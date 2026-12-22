@@ -16,7 +16,7 @@ resource "project_project" "pyapp" {
   }
 }
 
-# DEV and PROD are built in. Custom environments get the project key as prefix (pyapp-QA).
+# DEV e PROD já vêm na plataforma. Ambientes custom recebem a chave do projeto como prefixo (pyapp-QA).
 resource "project_environment" "custom" {
   for_each    = toset(["QA", "DEPS", "CACHE", "FROGBOT"])
   name        = each.key
@@ -28,16 +28,16 @@ locals {
     dev     = "DEV"
     qa      = "${var.project_key}-QA"
     prod    = "PROD"
-    deps    = "${var.project_key}-DEPS"    # remotes, virtuals and the Helm chart: read-only inputs
-    cache   = "${var.project_key}-CACHE"   # BuildKit cache: the only overwritable repository
-    frogbot = "${var.project_key}-FROGBOT" # Frogbot scan results (CycloneDX), written by the PR identities
+    deps    = "${var.project_key}-DEPS"    # remotes, virtuals e o chart Helm: entradas só de leitura
+    cache   = "${var.project_key}-CACHE"   # cache do BuildKit: o único repositório que aceita sobrescrita
+    frogbot = "${var.project_key}-FROGBOT" # resultados das varreduras do Frogbot (CycloneDX), gravados pelas identidades do PR
   }
 }
 
-# Stages & Lifecycle: record of DEV -> QA -> PROD. Promotion itself is done by build promotion.
-# In the platform, every environment is also a stage: project_environment.custom["QA"] already
-# creates the stage pyapp-QA (a separate platform_lifecycle_stage with that name is refused as a
-# duplicate). DEV and PROD are global stages; PROD is the release stage and stays out of the list.
+# Stages & Lifecycle: registro de DEV -> QA -> PROD. A promoção em si é feita por build promotion.
+# Na plataforma, todo ambiente também é um estágio: project_environment.custom["QA"] já
+# cria o estágio pyapp-QA (um platform_lifecycle_stage separado com esse nome é recusado como
+# duplicado). DEV e PROD são estágios globais; PROD é o estágio de release e fica fora da lista.
 resource "platform_lifecycle" "pyapp" {
   project_key    = project_project.pyapp.key
   promote_stages = ["DEV", local.env.qa]

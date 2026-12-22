@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# ci/lib.sh — shared functions for the CI scripts. Usage: source "$(dirname "$0")/lib.sh"
-# Never print credentials. Functions that build URLs with tokens return them on stdout
-# only to be captured into variables or secret files.
+# ci/lib.sh — funções comuns aos scripts de CI. Uso: source "$(dirname "$0")/lib.sh"
+# Nunca imprima credenciais. Funções que montam URLs com token as devolvem no stdout
+# só para serem capturadas em variáveis ou arquivos de secret.
 
 die() { echo "erro: $*" >&2; exit 1; }
 
-# JFrog project of this fork. Every repository key starts with it (<project>-docker-dev-local).
-# Set by JFROG_CLI_BUILD_PROJECT: the GitHub variable PYAPP_PROJECT in CI, the .env locally.
-# One project per participant isolates repositories, builds and policies in a shared instance.
+# Projeto JFrog deste fork. Toda chave de repositório começa com ele (<project>-docker-dev-local).
+# Vem de JFROG_CLI_BUILD_PROJECT: a variável PYAPP_PROJECT do GitHub no CI, o .env localmente.
+# Um projeto por participante isola repositórios, builds e policies numa instância compartilhada.
 P="${JFROG_CLI_BUILD_PROJECT:-pyapp}"
 [[ "$P" =~ ^[a-z][a-z0-9]{1,31}$ ]] || die "chave de projeto JFrog inválida: $P (use de 2 a 32 letras minúsculas ou dígitos, começando por uma letra)"
 export JFROG_CLI_BUILD_PROJECT="$P"
@@ -19,8 +19,8 @@ require_env() {
   done
 }
 
-# <project>-pypi URL with user and token percent-encoded (the OIDC user may contain "@").
-# Reads JF_USER, JF_TOKEN and JF_HOST. Never print the result to a log or save it in a versioned file.
+# URL do <project>-pypi com usuário e token em percent-encoding (o usuário OIDC pode conter "@").
+# Lê JF_USER, JF_TOKEN e JF_HOST. Nunca imprima o resultado em log nem o grave em arquivo versionado.
 pypi_index_url() {
   python3 -c 'import os
 from urllib.parse import quote
@@ -28,28 +28,28 @@ q = lambda k: quote(os.environ[k], safe="")
 print("https://%s:%s@%s/artifactory/api/pypi/%s-pypi/simple" % (q("JF_USER"), q("JF_TOKEN"), os.environ["JF_HOST"], os.environ["JFROG_CLI_BUILD_PROJECT"]))'
 }
 
-# Lock commands: the single source of truth for flags used by developers, CI and rebuild.
-# --no-emit-index-url keeps the index URL (and its token) out of the lock.
-# --allow-unsafe pins pip/setuptools, required by pip-tools when installing with --require-hashes.
+# Comandos de lock: fonte única das flags usadas por desenvolvedores, CI e rebuild.
+# --no-emit-index-url mantém a URL do índice (e o token dela) fora do lock.
+# --allow-unsafe fixa pip/setuptools, exigência do pip-tools ao instalar com --require-hashes.
 LOCK_FLAGS=(--quiet --strip-extras --allow-unsafe --generate-hashes --no-emit-index-url)
 
-compile_runtime_lock() {  # compile_runtime_lock <output> [extra pip-compile args]
+compile_runtime_lock() {  # compile_runtime_lock <saída> [argumentos extras do pip-compile]
   local out="$1"; shift
   pip-compile "${LOCK_FLAGS[@]}" "$@" -o "$out" pyproject.toml
 }
 
-compile_dev_lock() {      # compile_dev_lock <output> [extra pip-compile args]
+compile_dev_lock() {      # compile_dev_lock <saída> [argumentos extras do pip-compile]
   local out="$1"; shift
   pip-compile "${LOCK_FLAGS[@]}" --extra dev "$@" -o "$out" pyproject.toml
 }
 
-# "name==version" lines of a lock, lowercased, sorted.
+# Linhas "nome==versão" de um lock, em minúsculas e ordenadas.
 lock_pins() {
   grep -E '^[A-Za-z0-9][A-Za-z0-9._-]*==' "$1" | sed -E 's/ .*$//' | tr '[:upper:]' '[:lower:]' | sort -u
 }
 
-# Fails if "jf <command> --help" does not list every flag. Guards against flag drift
-# between JFrog CLI versions: jf_require_flags "rt build-promote" --source-repo --status
+# Falha se "jf <comando> --help" não listar todas as flags. Protege contra mudança de flags
+# entre versões da JFrog CLI: jf_require_flags "rt build-promote" --source-repo --status
 jf_require_flags() {
   local cmd="$1" help f; shift
   # shellcheck disable=SC2086
@@ -59,14 +59,14 @@ jf_require_flags() {
   done
 }
 
-# Writes to GITHUB_OUTPUT / GITHUB_ENV only inside GitHub Actions.
-# Build operations that a token with only project roles cannot do: jf build-scan and the build
-# status (403 on both, tested on 2026-12-15). In GitHub Actions a second OIDC exchange asks for
-# the global mapping <project>-build-scan, whose token carries the group <project>-ci-build-scan (READ,
-# ANNOTATE, WRITE and SCAN on the project builds; platform/terraform/oidc.tf). Outside Actions the
-# helpers use the configured server.
+# Grava em GITHUB_OUTPUT / GITHUB_ENV só dentro do GitHub Actions.
+# Operações de build que um token só com papéis de projeto não consegue fazer: jf build-scan e o
+# status do build (403 nos dois, testado em 15/12/2026). No GitHub Actions, uma segunda troca OIDC pede
+# o mapeamento global <project>-build-scan, cujo token traz o grupo <project>-ci-build-scan (READ,
+# ANNOTATE, WRITE e SCAN nos builds do projeto; platform/terraform/oidc.tf). Fora do Actions, os
+# helpers usam o servidor configurado.
 
-# Sets BUILD_OPS_TOKEN (not exported) and masks it. Call it directly, not inside $( ).
+# Define BUILD_OPS_TOKEN (sem export) e o mascara. Chame direto, não dentro de $( ).
 build_ops_token() {
   require_env ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN JF_URL JF_OIDC_PROVIDER
   local id body
@@ -85,7 +85,7 @@ build_ops_token() {
   echo "::add-mask::$BUILD_OPS_TOKEN"
 }
 
-# jf_build_scan <build> <number> [extra flags]
+# jf_build_scan <build> <número> [flags extras]
 jf_build_scan() {
   local b="$1" n="$2"; shift 2
   if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
@@ -96,14 +96,14 @@ jf_build_scan() {
   jf build-scan "$b" "$n" --project="$P" --url="${JF_URL%/}" --access-token="$BUILD_OPS_TOKEN" "$@"
 }
 
-# jf_build_status <build> <number> <status> <comment>: records the status in the promotion
-# history, with no target repository (nothing is copied or moved).
+# jf_build_status <build> <número> <status> <comentário>: registra o status no histórico de
+# promoção, sem repositório de destino (nada é copiado nem movido).
 jf_build_status() {
   local path body
   path="/api/build/promote/$1/$2?project=$P"
   body=$(jq -nc --arg s "$3" --arg c "$4" '{status: $s, comment: $c}')
   if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-    # (jf rt curl does not pass stdin to curl: the body goes inline)
+    # (jf rt curl não repassa o stdin ao curl: o corpo vai na linha)
     jf rt curl -sS --fail -XPOST -H "Content-Type: application/json" "$path" -d "$body" > /dev/null
     return
   fi

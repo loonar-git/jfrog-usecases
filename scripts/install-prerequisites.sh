@@ -7,15 +7,15 @@
 #   scripts/install-prerequisites.sh --check    # só verifica o que falta
 #   scripts/install-prerequisites.sh --no-hooks # não executa "pre-commit install"
 #
-# Sources (official installers only):
+# Fontes (só instaladores oficiais):
 #   uv           https://astral.sh/uv/install.sh
 #   Python 3.13  uv python install
 #   pre-commit   uv tool install
-#   Terraform    HashiCorp apt repository
-#   gh           GitHub CLI apt repository
-#   JFrog CLI    https://install-cli.jfrog.io (verifies the binary checksum)
-#   Helm         https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 (verifies checksum)
-#   Docker       not installed here: Docker Desktop (WSL) or Docker Engine docs
+#   Terraform    repositório apt da HashiCorp
+#   gh           repositório apt da GitHub CLI
+#   JFrog CLI    https://install-cli.jfrog.io (confere o checksum do binário)
+#   Helm         https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 (confere o checksum)
+#   Docker       não é instalado aqui: Docker Desktop (WSL) ou documentação do Docker Engine
 set -euo pipefail
 
 CHECK_ONLY=false
@@ -46,7 +46,7 @@ if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
 is_wsl() { grep -qi microsoft /proc/version 2>/dev/null; }
 
 need() {
-  # need <command> <label> <installer function>
+  # need <comando> <rótulo> <função de instalação>
   local cmd="$1" label="$2" fn="$3"
   if have "$cmd"; then
     log "$label: disponível ($(command -v "$cmd"))"
@@ -133,7 +133,7 @@ install_docker() {
   return 1
 }
 
-# --- main -------------------------------------------------------------------
+# --- principal --------------------------------------------------------------
 
 if ! have apt-get; then
   warn "apt-get não encontrado. Este script só oferece suporte ao Ubuntu e ao Debian. Apenas a verificação será executada (--check)."

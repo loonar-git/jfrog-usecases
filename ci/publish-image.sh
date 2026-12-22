@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ci/publish-image.sh <image:tag> — scans with the policies, pushes, sets properties and publishes
-# the CycloneDX SBOM to <project>-generic-dev-local/pyapp/<app version>/<N>/sbom.cdx.json
-# Needs APP_VERSION, IMAGE_REV and .base_digest; REBUILD_REASON and VCS_REF are optional.
+# ci/publish-image.sh <image:tag> — faz o scan com as policies, o push, grava as propriedades e publica
+# o SBOM CycloneDX em <project>-generic-dev-local/pyapp/<versão do app>/<N>/sbom.cdx.json
+# Precisa de APP_VERSION, IMAGE_REV e .base_digest; REBUILD_REASON e VCS_REF são opcionais.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=ci/lib.sh
@@ -17,14 +17,14 @@ GEN="${P}-generic-dev-local/pyapp/${APP_VERSION}/${IMAGE_REV}"
 jf_require_flags "docker scan" --project --format --sbom --vuln --fail
 jf docker scan --help 2>&1 | grep -qi cyclonedx || die "jf docker scan não oferece o formato cyclonedx"
 
-# Gate: stops here if a policy blocks (Fail Build)
+# Gate: para aqui se uma policy bloquear (Fail Build)
 jf docker scan "$IMG" --project="$P"
 
-# CycloneDX SBOM of the image (all components), published next to the lock of the same revision.
-# --project is needed: without it the CLI asks Xray for the contextual analysis entitlement in the
-# global scope, which the CI identity (project roles only) gets as 403. With a project, cyclonedx
-# refuses violations ("Violations are not supported in CycloneDX format"); --vuln reports
-# vulnerabilities instead, and --fail=false because the gate above already decided.
+# SBOM CycloneDX da imagem (todos os componentes), publicado ao lado do lock da mesma revisão.
+# O --project é necessário: sem ele, a CLI pede ao Xray o direito de contextual analysis no
+# escopo global, e a identidade do CI (só papéis de projeto) recebe 403. Com projeto, o cyclonedx
+# recusa violações ("Violations are not supported in CycloneDX format"); o --vuln informa
+# as vulnerabilidades no lugar delas, e --fail=false porque o gate acima já decidiu.
 rm -f sbom.cdx.json
 jf docker scan "$IMG" --project="$P" --vuln --format=cyclonedx --sbom --fail=false > sbom.cdx.json
 jq -e '.bomFormat == "CycloneDX"' sbom.cdx.json > /dev/null || die "sbom.cdx.json não é um documento CycloneDX"

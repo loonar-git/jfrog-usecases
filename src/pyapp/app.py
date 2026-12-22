@@ -1,4 +1,4 @@
-"""HTTP routes."""
+"""Rotas HTTP."""
 
 import os
 
@@ -10,12 +10,12 @@ app = FastAPI(title="pyapp", version=__version__)
 
 
 def image_version() -> str:
-    """Image version (X.Y.Z-N) set by the Dockerfile; "dev" outside an image."""
+    """Versão da imagem (X.Y.Z-N) definida pelo Dockerfile; "dev" fora de uma imagem."""
     return os.environ.get("PYAPP_IMAGE_VERSION") or "dev"
 
 
 def build_date() -> str:
-    """UTC date and time of the image build, set by the Dockerfile; "dev" outside an image."""
+    """Data e hora (UTC) do build da imagem, definidas pelo Dockerfile; "dev" fora de uma imagem."""
     return os.environ.get("PYAPP_BUILD_DATE") or "dev"
 
 

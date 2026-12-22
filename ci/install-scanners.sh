@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ci/install-scanners.sh <dir> — downloads gitleaks and hadolint, pinned by version and SHA-256.
+# ci/install-scanners.sh <dir> — baixa o gitleaks e o hadolint, fixados por versão e SHA-256.
 set -euo pipefail
 DIR="${1:?Uso: $0 <diretório>}"; mkdir -p "$DIR"
 GITLEAKS_VERSION=8.30.1
